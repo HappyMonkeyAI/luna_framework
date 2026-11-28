@@ -79,6 +79,39 @@ class EncodeDecodeTests(unittest.TestCase):
             [(e.glyph, e.human) for e in lb],
         )
 
+    def test_serials_follow_source_order(self) -> None:
+        src = "export function f(value: string): string { const label = value; return label; }\n"
+        _encoded, legend = encode_text(src, path="a.ts")
+        self.assertEqual([e.human for e in legend], ["f", "value", "label"])
+
+    def test_property_names_are_not_renamed(self) -> None:
+        src = "export function f(value: string): string { const trim = value; return value.trim; }\n"
+        encoded, _legend = encode_text(src, path="a.ts")
+        self.assertIn(".trim;", encoded)
+        self.assertNotIn(".g", encoded)
+
+    def test_glyph_shaped_property_names_round_trip(self) -> None:
+        src = "export function f(value: object): unknown { return value.g7tool; }\n"
+        encoded, legend = encode_text(src, path="a.ts")
+        self.assertIn(".g7tool;", encoded)
+        self.assertNotIn("g7tool", [entry.human for entry in legend])
+        self.assertEqual(decode_text(encoded, legend), src)
+
+    def test_rejects_unsupported_constructs(self) -> None:
+        cases = {
+            "template": 'export function f(name: string): string { return `hi ${name}`; }\n',
+            "regex": 'export function f(value: string): boolean { return /value/.test(value); }\n',
+            "import": 'import { readFile } from "node:fs";\nexport function f(): void { readFile("x"); }\n',
+            "shadow": 'export function f(value: string): string { const value = "x"; return value; }\n',
+            "glyph": 'export function g7a(): string { return "x"; }\n',
+            "object": 'export function f(): object { return { value: 1 }; }\n',
+            "arrow": 'export const f = (value: string): string => value;\n',
+            "control": 'export function f(value: boolean): string { if (value) { return "x"; } return "y"; }\n',
+        }
+        for label, src in cases.items():
+            with self.subTest(label=label), self.assertRaises(CodecError):
+                encode_text(src, path="a.ts")
+
 
 class LegendTests(unittest.TestCase):
     def test_legend_format_has_glyph_human_kind_anchor(self) -> None:
@@ -111,6 +144,18 @@ class PathEncodeTests(unittest.TestCase):
             root = Path(tmp)
             with self.assertRaises(CodecError):
                 encode_paths(root, ["nope.ts"])
+
+    def test_rejected_source_is_not_modified(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "a.ts"
+            source = 'export function f(name: string): string { return `hi ${name}`; }\n'
+            target.write_text(source, encoding="utf-8")
+            with self.assertRaises(CodecError):
+                encode_paths(root, ["a.ts"])
+            self.assertEqual(target.read_text(encoding="utf-8"), source)
+            self.assertFalse((root / "LEGEND.md").exists())
+            self.assertFalse((root / ".glyph" / "map.json").exists())
 
 
 if __name__ == "__main__":

@@ -39,7 +39,13 @@ First registration: prefer **W1** (simpler to instrument).
 
 ## Codec v0 (naming only)
 
-Scope: rename user-defined functions, methods, properties, and locals that are safe under the fixture’s parser. Do **not** rename language keywords, imported public APIs from node builtins, or test-framework globals unless the legend explicitly covers them.
+Scope: rename user-defined function, parameter, and local bindings that fit the conservative subset below. Do **not** rename methods, properties, language keywords, imported public APIs from node builtins, or test-framework globals.
+
+### Conservative v0 subset
+
+Codec v0 is intentionally fail-closed and single-file. It accepts one exported or local `function` declaration with simple named parameters, optional primitive type annotations, simple `const`/`let`/`var` locals, and semicolon-terminated `return` expressions. Expressions may use identifiers, string/number/boolean/nullish literals, calls, indexing, property access, unary operators, and binary operators.
+
+The codec rejects imports, classes, interfaces/type aliases, nested blocks, object literals, template literals, regex literals, division, arrow functions, control flow, destructuring, default/rest parameters, shadowed names, and source binding identifiers matching `^g[0-9]`. Property names are never renamed or treated as Glyph bindings, including property names that happen to match the Glyph namespace. Unsupported input raises `CodecError` before any source, legend, or map write.
 
 ### Type key (column 0 of each Glyph id)
 
@@ -104,6 +110,18 @@ Do **not** rank arms on wall-clock until launcher/cache discipline matches Luna 
 5. Dispatch identical engineering packets (presentation notes differ as above) on the same small-model route.
 6. Independently verify; for Glyph, decode then test (W1).
 7. Record both arms in `labs/glyph/RESULTS.md` with status **Exploratory**.
+
+## n>1 readiness gate
+
+Do not dispatch an n>1 comparison until all of the following are frozen and rechecked:
+
+1. **Codec identity** — record the `codec.py` commit/tag or SHA-256, `CODEC_VERSION`, `CODEC_PROFILE`, and both test-suite counts. The 2026-11-28 hardening baseline is profile `single-file-function-v1` with `codec.py` SHA-256 `8d360224694bb4650c41a7aef5e8cc5e0f68a2fbfe1e4fc8e4e259d34198da7e` (uncommitted working tree at verification time).
+2. **Fixture identity** — record the exact fixture commit and confirm identical Raw/Glyph starting bytes in isolated worktrees.
+3. **Pre-registered design** — fix cell count, task packet, W1 mode, model route, aggregation rule, and a randomization seed or recorded random-order procedure before dispatch. Do not choose order after seeing outcomes.
+4. **Deterministic encode** — encoding the same source in both copies must produce identical Glyph text, legend, and map.
+5. **Independent acceptance** — decode every Glyph arm before tests; rerun focused acceptance and typecheck; verify only owned paths changed and reset restores exact original bytes with no harness artifacts.
+6. **Normalized capture** — retain route/run IDs, full prompt envelopes including `LEGEND.md`, outcomes, attempts/repairs, scope drift, and decode evidence. Wall-clock remains non-comparative until launcher/cache controls match.
+7. **Claim boundary** — report exact n and paired outcomes. No token, cost, speed, or model-superiority claim from exploratory or under-powered runs.
 
 ## Comparison status labels
 
