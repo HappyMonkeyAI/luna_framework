@@ -527,20 +527,54 @@ def render_legend(legend: list[LegendEntry]) -> str:
     return "\n".join(lines)
 
 
+def _is_reparse_point(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    if os.name == "nt":
+        import stat
+
+        try:
+            attrs = os.lstat(path).st_file_attributes
+        except (OSError, AttributeError):
+            return False
+        return bool(attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
+    return False
+
+
+def _reject_linked_source_components(root: Path, relative: Path) -> None:
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if _is_reparse_point(current):
+            raise CodecError(f"source path component is a symlink or junction: {part!r}")
+
+
+def _is_harness_artifact_path(casefolded: str) -> bool:
+    return casefolded == "legend.md" or casefolded == ".glyph" or casefolded.startswith(".glyph/")
+
+
 def _safe_source_path(root: Path, rel: str, *, must_exist: bool) -> tuple[Path, str]:
     if not isinstance(rel, str) or not rel or "\x00" in rel:
         raise CodecError("invalid source path")
     try:
         relative = Path(rel)
-        if relative.is_absolute() or relative.drive:
-            raise CodecError(f"source path must be relative: {rel!r}")
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise CodecError(f"invalid source path {rel!r}: {exc}") from exc
+    if relative.is_absolute() or relative.drive:
+        raise CodecError(f"source path must be relative: {rel!r}")
+    if _is_harness_artifact_path(relative.as_posix().casefold()):
+        raise CodecError(f"source path conflicts with a harness artifact: {rel!r}")
+    try:
+        _reject_linked_source_components(root, relative)
         path = (root / relative).resolve()
+    except CodecError:
+        raise
     except (OSError, RuntimeError, ValueError) as exc:
         raise CodecError(f"invalid source path {rel!r}: {exc}") from exc
     if path == root or not path.is_relative_to(root):
         raise CodecError(f"source path escapes worktree: {rel!r}")
     normalized = path.relative_to(root).as_posix()
-    if normalized.casefold() in {"legend.md", ".glyph/map.json"}:
+    if _is_harness_artifact_path(normalized.casefold()):
         raise CodecError(f"source path conflicts with a harness artifact: {rel!r}")
     if must_exist and not path.is_file():
         raise CodecError(f"path not found: {rel}")
@@ -697,7 +731,7 @@ def encode_paths(root: Path, rel_paths: list[str]) -> EncodeResult:
         raise CodecError(f"cannot create .glyph directory: {exc}") from exc
     try:
         _apply_transaction(replacements)
-    except CodecError:
+    except BaseException:
         if created_glyph_dir:
             try:
                 glyph_dir.rmdir()

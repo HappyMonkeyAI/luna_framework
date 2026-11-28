@@ -1,0 +1,126 @@
+{
+  "arms": {
+    "glyph": {
+      "artifacts": {
+        "json": {
+          "bytes": 80051,
+          "encoding": "utf-8",
+          "name": "g-a0-glyph-qwen.json",
+          "sha256": "43106a9631ee9bf5435982bff9db16c3ac6e3a3f82a2458a9e4cc5d819c2b4bf"
+        },
+        "meta": {
+          "bytes": 712,
+          "encoding": "utf-16",
+          "name": "g-a0-glyph-qwen.meta",
+          "sha256": "ab4dcf80fad3b0efa10af86542e92d8f4126a98e24a8b57bab7f717bb5cd1f74"
+        }
+      },
+      "final_assistant": {
+        "index": 52,
+        "total_tokens": 31429,
+        "usage": {
+          "cache_read_input_tokens": 27519,
+          "input_tokens": 28374,
+          "output_tokens": 3055,
+          "total_tokens": 31429
+        }
+      },
+      "final_result": {
+        "index": 53,
+        "total_tokens": 254611,
+        "usage": {
+          "cache_read_input_tokens": 214756,
+          "input_tokens": 244496,
+          "output_tokens": 10115,
+          "total_tokens": 254611
+        }
+      },
+      "meta": {
+        "approval": "yolo",
+        "decode": "w1_harness_decode_then_verify",
+        "elapsed_seconds": "445",
+        "end_utc": "2026-11-19T17:35:19Z",
+        "exit": "0",
+        "head": "a92eb1dd18b158b8c2670ac70f68dcca08faec00",
+        "model": "qwen3.8-max",
+        "outcome": "passed_independent_verify",
+        "provider": "qwen-code",
+        "route": "glyph-g-a0-glyph",
+        "session_id": "e3786876-a662-4552-ba16-39b09f819662",
+        "start_utc": "2026-11-19T17:27:53Z",
+        "total_tokens_last_superseded": 26367
+      },
+      "route": {
+        "model": "qwen3.8-max",
+        "outcome": "passed_independent_verify",
+        "provider": "qwen-code",
+        "session_id": "e3786876-a662-4552-ba16-39b09f819662"
+      }
+    },
+    "raw": {
+      "artifacts": {
+        "json": {
+          "bytes": 50434,
+          "encoding": "utf-8",
+          "name": "g-a0-raw-qwen.json",
+          "sha256": "2d2cde928e6bd7a4320f4cda31157729e1b322f12e0faac572e6372b9a55df32"
+        },
+        "meta": {
+          "bytes": 632,
+          "encoding": "utf-16",
+          "name": "g-a0-raw-qwen.meta",
+          "sha256": "e307e6b7af249a548653956ec714b1d968f8fffdb13a3f65fe34d1480f2a8c21"
+        }
+      },
+      "final_assistant": {
+        "index": 41,
+        "total_tokens": 24502,
+        "usage": {
+          "cache_read_input_tokens": 22977,
+          "input_tokens": 23529,
+          "output_tokens": 973,
+          "total_tokens": 24502
+        }
+      },
+      "final_result": {
+        "index": 42,
+        "total_tokens": 188177,
+        "usage": {
+          "cache_read_input_tokens": 158247,
+          "input_tokens": 182965,
+          "output_tokens": 5212,
+          "total_tokens": 188177
+        }
+      },
+      "meta": {
+        "approval": "yolo",
+        "elapsed_seconds": "300",
+        "end_utc": "2026-11-19T17:27:35Z",
+        "exit": "0",
+        "head": "a92eb1dd18b158b8c2670ac70f68dcca08faec00",
+        "model": "qwen3.8-max",
+        "outcome": "passed_independent_verify",
+        "provider": "qwen-code",
+        "route": "glyph-g-a0-raw",
+        "session_id": "c8ada1e3-9732-43ac-a82d-e42a5eac5592",
+        "start_utc": "2026-11-19T17:22:35Z",
+        "total_tokens_last_superseded": 23279
+      },
+      "route": {
+        "model": "qwen3.8-max",
+        "outcome": "passed_independent_verify",
+        "provider": "qwen-code",
+        "session_id": "c8ada1e3-9732-43ac-a82d-e42a5eac5592"
+      }
+    }
+  },
+  "extraction_rule": {
+    "final_assistant": "last JSON-array item with type='assistant' and integer message.usage.total_tokens",
+    "final_result": "last JSON-array item with type='result' and integer usage.total_tokens",
+    "json_artifacts": "read-only UTF-8 JSON arrays; no UTF-16, JSON Lines, or regex fallback",
+    "meta_artifacts": "read-only UTF-16 key=value text",
+    "original_artifacts": "never rewritten by extraction",
+    "superseded_metric": "meta total_tokens_last is preserved under total_tokens_last_superseded and must not be reported as the final envelope"
+  },
+  "schema": "glyph-run-metrics-v1"
+}

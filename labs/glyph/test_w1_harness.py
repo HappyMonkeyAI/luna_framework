@@ -6,6 +6,8 @@ Run:  python labs/glyph/test_w1_harness.py
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,6 +15,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import codec  # noqa: E402
 from codec import CodecError, decode_paths, decode_paths_from_edits, encode_paths, encode_text  # noqa: E402
 
 SAMPLE = """\
@@ -20,6 +23,33 @@ export function normalizeEmail(value: string): string {
     return value.trim();
 }
 """
+
+
+def _write_map(root: Path, rel: str, entries) -> Path:
+    glyph_dir = root / ".glyph"
+    glyph_dir.mkdir(exist_ok=True)
+    map_path = glyph_dir / "map.json"
+    map_path.write_text(
+        json.dumps(
+            {
+                "codec_version": 0,
+                "codec_profile": "single-file-function-v1",
+                "paths": [rel],
+                "originals": {rel: SAMPLE},
+                "entries": [
+                    {
+                        "glyph": entry.glyph,
+                        "human": entry.human,
+                        "kind": entry.kind,
+                        "anchor": entry.anchor,
+                    }
+                    for entry in entries
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return map_path
 
 
 class W1HarnessTests(unittest.TestCase):
@@ -217,28 +247,7 @@ class W1HarnessTests(unittest.TestCase):
             path.write_text(SAMPLE, encoding="utf-8")
             original = path.read_bytes()
             _encoded, entries = encode_text(SAMPLE, path="legend.md")
-            (root / ".glyph").mkdir()
-            map_path = root / ".glyph" / "map.json"
-            map_path.write_text(
-                json.dumps(
-                    {
-                        "codec_version": 0,
-                        "codec_profile": "single-file-function-v1",
-                        "paths": ["legend.md"],
-                        "originals": {"legend.md": SAMPLE},
-                        "entries": [
-                            {
-                                "glyph": entry.glyph,
-                                "human": entry.human,
-                                "kind": entry.kind,
-                                "anchor": entry.anchor,
-                            }
-                            for entry in entries
-                        ],
-                    }
-                ),
-                encoding="utf-8",
-            )
+            map_path = _write_map(root, "legend.md", entries)
             original_map = map_path.read_bytes()
             with self.assertRaises(CodecError):
                 decode_paths(root)
@@ -253,27 +262,7 @@ class W1HarnessTests(unittest.TestCase):
             outside = base / "outside.ts"
             encoded, entries = encode_text(SAMPLE, path="outside.ts")
             outside.write_text(encoded, encoding="utf-8")
-            (root / ".glyph").mkdir()
-            (root / ".glyph" / "map.json").write_text(
-                json.dumps(
-                    {
-                        "codec_version": 0,
-                        "codec_profile": "single-file-function-v1",
-                        "paths": ["../outside.ts"],
-                        "originals": {"../outside.ts": SAMPLE},
-                        "entries": [
-                            {
-                                "glyph": entry.glyph,
-                                "human": entry.human,
-                                "kind": entry.kind,
-                                "anchor": entry.anchor,
-                            }
-                            for entry in entries
-                        ],
-                    }
-                ),
-                encoding="utf-8",
-            )
+            _write_map(root, "../outside.ts", entries)
             with self.assertRaises(CodecError):
                 decode_paths_from_edits(root)
             self.assertEqual(outside.read_text(encoding="utf-8"), encoded)
@@ -335,6 +324,115 @@ class W1HarnessTests(unittest.TestCase):
                 encode_paths(root, ["a.ts"])
             self.assertEqual(path.read_text(encoding="utf-8"), SAMPLE)
             self.assertEqual(legend.read_text(encoding="utf-8"), "user-owned")
+
+    def test_safe_source_path_rejects_any_glyph_directory_path(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / ".glyph").mkdir()
+            (root / ".glyph" / "other.ts").write_text(SAMPLE, encoding="utf-8")
+            for rel in (".glyph/other.ts", ".GLYPH/other.ts", ".glyph/nested/file.ts", ".glyph"):
+                with self.subTest(rel=rel):
+                    with self.assertRaises(CodecError):
+                        codec._safe_source_path(root, rel, must_exist=False)
+
+    def test_decode_rejects_source_path_inside_glyph_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rel = ".glyph/other.ts"
+            source = root / ".glyph" / "other.ts"
+            source.parent.mkdir(parents=True, exist_ok=True)
+            encoded, entries = encode_text(SAMPLE, path=rel)
+            source.write_text(encoded, encoding="utf-8")
+            map_path = _write_map(root, rel, entries)
+            original_source = source.read_bytes()
+            original_map = map_path.read_bytes()
+
+            with self.assertRaises(CodecError):
+                decode_paths_from_edits(root)
+
+            self.assertEqual(source.read_bytes(), original_source)
+            self.assertEqual(map_path.read_bytes(), original_map)
+            self.assertFalse((root / "LEGEND.md").exists())
+
+    def test_encode_rejects_linked_source_path_component(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real"
+            real.mkdir()
+            path = real / "a.ts"
+            original = SAMPLE.encode("utf-8")
+            path.write_bytes(original)
+            link = root / "linked"
+            if os.name == "nt":
+                subprocess.run(
+                    ["cmd", "/c", "mklink", "/J", str(link), str(real)],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+            else:
+                try:
+                    link.symlink_to(real, target_is_directory=True)
+                except OSError as exc:
+                    self.skipTest(f"symlink creation unsupported: {exc}")
+
+            try:
+                with self.assertRaises(CodecError):
+                    encode_paths(root, ["linked/a.ts"])
+                self.assertEqual(path.read_bytes(), original)
+                self.assertFalse((root / "LEGEND.md").exists())
+                self.assertFalse((root / ".glyph").exists())
+            finally:
+                if os.name == "nt":
+                    os.rmdir(link)
+                else:
+                    link.unlink(missing_ok=True)
+
+    def test_encode_removes_created_glyph_dir_after_unexpected_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "a.ts"
+            original = SAMPLE.encode("utf-8")
+            path.write_bytes(original)
+
+            with patch.object(
+                codec,
+                "_apply_transaction",
+                side_effect=RuntimeError("simulated unexpected failure"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    encode_paths(root, ["a.ts"])
+
+            self.assertEqual(path.read_bytes(), original)
+            self.assertFalse((root / "LEGEND.md").exists())
+            self.assertFalse((root / ".glyph").exists())
+
+    def test_reset_rolls_back_when_glyph_directory_removal_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "a.ts"
+            path.write_bytes(SAMPLE.encode("utf-8"))
+            encode_paths(root, ["a.ts"])
+            encoded = path.read_bytes()
+            map_path = root / ".glyph" / "map.json"
+            legend_path = root / "LEGEND.md"
+            original_map = map_path.read_bytes()
+            original_legend = legend_path.read_bytes()
+            real_rmdir = Path.rmdir
+
+            def fail_glyph_dir_rmdir(self: Path) -> None:
+                if self.name == ".glyph":
+                    raise OSError("simulated directory removal failure")
+                return real_rmdir(self)
+
+            with patch.object(Path, "rmdir", fail_glyph_dir_rmdir):
+                with self.assertRaises(CodecError):
+                    decode_paths(root)
+
+            self.assertEqual(path.read_bytes(), encoded)
+            self.assertEqual(map_path.read_bytes(), original_map)
+            self.assertEqual(legend_path.read_bytes(), original_legend)
+            self.assertTrue((root / ".glyph").is_dir())
 
 
 if __name__ == "__main__":

@@ -115,12 +115,12 @@ Do **not** rank arms on wall-clock until launcher/cache discipline matches Luna 
 
 Do not dispatch an n>1 comparison until all of the following are frozen and rechecked:
 
-1. **Codec identity** — record the `codec.py` commit/tag or SHA-256, `CODEC_VERSION`, `CODEC_PROFILE`, and both test-suite counts. The 2026-11-28 hardening baseline is profile `single-file-function-v1` with `codec.py` SHA-256 `8d360224694bb4650c41a7aef5e8cc5e0f68a2fbfe1e4fc8e4e259d34198da7e` (uncommitted working tree at verification time).
+1. **Codec identity** — record the `codec.py` commit/tag or SHA-256, `CODEC_VERSION`, `CODEC_PROFILE`, and both test-suite counts. The 2026-11-28 hardening baseline is commit `b6b578ce3df1f7541a0320b380924be6eeb85cf5`, profile `single-file-function-v1`, with `codec.py` SHA-256 `8d360224694bb4650c41a7aef5e8cc5e0f68a2fbfe1e4fc8e4e259d34198da7e`. That entry identifies only the committed baseline. Later uncommitted hardening does not change the frozen identity; before an n>1 dispatch, freeze the then-current work and record its new commit/tag, SHA-256, and suite counts.
 2. **Fixture identity** — record the exact fixture commit and confirm identical Raw/Glyph starting bytes in isolated worktrees.
 3. **Pre-registered design** — fix cell count, task packet, W1 mode, model route, aggregation rule, and a randomization seed or recorded random-order procedure before dispatch. Do not choose order after seeing outcomes.
 4. **Deterministic encode** — encoding the same source in both copies must produce identical Glyph text, legend, and map.
 5. **Independent acceptance** — decode every Glyph arm before tests; rerun focused acceptance and typecheck; verify only owned paths changed and reset restores exact original bytes with no harness artifacts.
-6. **Normalized capture** — retain route/run IDs, full prompt envelopes including `LEGEND.md`, outcomes, attempts/repairs, scope drift, and decode evidence. Wall-clock remains non-comparative until launcher/cache controls match.
+6. **Normalized capture** — retain route/run IDs, full prompt envelopes including `LEGEND.md`, outcomes, attempts/repairs, scope drift, and decode evidence. Quantitative token metrics must be derived by a committed read-only extractor with a documented final-envelope rule and stored in a separate sidecar; original run artifacts must not be rewritten. For G-A0, `labs/glyph/runs/g_a0_metrics.py` defines final assistant as the last `type: "assistant"` item with integer `message.usage.total_tokens`, and final result as the last `type: "result"` item with integer `usage.total_tokens`. Wall-clock remains non-comparative until launcher/cache controls match.
 7. **Claim boundary** — report exact n and paired outcomes. No token, cost, speed, or model-superiority claim from exploratory or under-powered runs.
 
 ## Comparison status labels
