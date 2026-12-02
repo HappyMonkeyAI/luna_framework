@@ -51,6 +51,36 @@ class OrderTests(unittest.TestCase):
             [(1, "raw"), (1, "skeleton"), (2, "skeleton"), (2, "raw"), (3, "raw"), (3, "skeleton")],
         )
 
+    def test_c0_study_keeps_frozen_seed_and_arms(self) -> None:
+        s = cd.STUDIES["c0"]
+        self.assertEqual((s.seed, s.prefix, s.arms), (20261202, "c0", ("raw", "skeleton")))
+        self.assertEqual(cd.cell_order(s.seed, 3, s.arms), cd.cell_order(20261202, 3))
+
+
+class StudyTests(unittest.TestCase):
+    def test_c0b_study_has_own_packets_seed_and_prefix(self) -> None:
+        s = cd.STUDIES["c0b"]
+        self.assertEqual(s.prefix, "c0b")
+        self.assertEqual(s.arms, ("raw-list", "skeleton"))
+        self.assertNotEqual(s.seed, cd.STUDIES["c0"].seed)
+        self.assertEqual(s.packets["raw-list"].name, "C0b-raw-list-echoes.md")
+        self.assertEqual(s.packets["skeleton"].name, "C0b-skeleton-echoes.md")
+        for p in s.packets.values():
+            self.assertTrue(p.exists(), p)
+
+    def test_c0b_order_uses_its_arm_names(self) -> None:
+        s = cd.STUDIES["c0b"]
+        order = cd.cell_order(s.seed, 3, s.arms)
+        self.assertEqual(len(order), 6)
+        for pair in (1, 2, 3):
+            self.assertEqual(sorted(a for p, a in order if p == pair), ["raw-list", "skeleton"])
+
+    def test_skeleton_prepare_arm_mapping(self) -> None:
+        # c0_cell.prepare only knows raw/skeleton; raw-list is prepared as raw (no SKELETON.md).
+        self.assertEqual(cd.prepare_arm("raw-list"), "raw")
+        self.assertEqual(cd.prepare_arm("raw"), "raw")
+        self.assertEqual(cd.prepare_arm("skeleton"), "skeleton")
+
 
 if __name__ == "__main__":
     unittest.main()

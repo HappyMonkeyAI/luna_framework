@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dispatch the pre-registered C0 cells to headless Claude Code (subscription login only).
 
-  python labs/glyph/c0_dispatch.py --source <EchoesOfAion repo> [--cells 1-raw,1-skeleton,...] [--dry-run]
+  python labs/glyph/c0_dispatch.py --source <EchoesOfAion repo> [--study c0|c0b] [--cells 1-raw,1-skeleton,...] [--dry-run]
 
 For each cell, in the seeded order: prepare worktree -> run `claude -p` with
 the arm's packet on stdin -> verify -> extract metrics -> remove worktree.
@@ -19,6 +19,7 @@ import random
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,10 +27,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 RUNS = HERE / "runs"
 CONFIG = HERE / "packets" / "C0-echoes.json"
-PACKETS = {"raw": HERE / "packets" / "C0-raw-echoes.md", "skeleton": HERE / "packets" / "C0-skeleton-echoes.md"}
 FIXTURE = REPO / "fixtures" / "c0-echoes"
 WORKTREES = REPO / "fixtures" / "fixture-runs"
-SEED = 20261202
 PAIRS = 3
 MODEL = "claude-sonnet-5-5"
 EFFORT = "high"
@@ -48,6 +47,30 @@ EXEC_LINE = (
 
 class DispatchError(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class Study:
+    prefix: str
+    seed: int
+    arms: tuple[str, str]
+    packets: dict
+
+
+_P = HERE / "packets"
+STUDIES = {
+    # C0: frozen pre-registration (RESULTS.md); seed and order must not change.
+    "c0": Study("c0", 20261202, ("raw", "skeleton"),
+                {"raw": _P / "C0-raw-echoes.md", "skeleton": _P / "C0-skeleton-echoes.md"}),
+    # C0b: instruction-matched control; Raw-list gets the scope as a list, no read-all instruction.
+    "c0b": Study("c0b", 20261203, ("raw-list", "skeleton"),
+                 {"raw-list": _P / "C0b-raw-list-echoes.md", "skeleton": _P / "C0b-skeleton-echoes.md"}),
+}
+
+
+def prepare_arm(arm: str) -> str:
+    """c0_cell.prepare knows raw/skeleton only; any non-skeleton arm gets a plain worktree."""
+    return "skeleton" if arm == "skeleton" else "raw"
 
 
 def worker_env(base: dict[str, str]) -> dict[str, str]:
@@ -86,13 +109,14 @@ def check_init(event: dict) -> None:
         raise DispatchError(f"worker auth is not subscription login (apiKeySource={event.get('apiKeySource')!r}); stopping")
 
 
-def cell_order(seed: int, pairs: int) -> list[tuple[int, str]]:
+def cell_order(seed: int, pairs: int, arms: tuple[str, str] = ("raw", "skeleton")) -> list[tuple[int, str]]:
     rng = random.Random(seed)
     order = []
     for pair in range(1, pairs + 1):
-        first = rng.choice(["raw-first", "skeleton-first"])
-        arms = ["raw", "skeleton"] if first == "raw-first" else ["skeleton", "raw"]
-        order += [(pair, arm) for arm in arms]
+        # Same RNG draw as the frozen C0 order: a choice between two options.
+        first = rng.choice(["a-first", "b-first"])
+        seq = [arms[0], arms[1]] if first == "a-first" else [arms[1], arms[0]]
+        order += [(pair, arm) for arm in seq]
     return order
 
 
@@ -104,8 +128,8 @@ def _py(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, *args], capture_output=True, text=True)
 
 
-def run_cell(pair: int, arm: str, source: Path, claude: str, dry_run: bool) -> dict:
-    name = f"c0-p{pair}-{arm}"
+def run_cell(study: Study, pair: int, arm: str, source: Path, claude: str, dry_run: bool) -> dict:
+    name = f"{study.prefix}-p{pair}-{arm}"
     wt = WORKTREES / name
     jsonl, err, meta_path = RUNS / f"{name}.jsonl", RUNS / f"{name}.err", RUNS / f"{name}.meta.json"
     verify_path, metrics_path = RUNS / f"{name}-verify.json", RUNS / f"{name}-metrics.json"
@@ -117,11 +141,11 @@ def run_cell(pair: int, arm: str, source: Path, claude: str, dry_run: bool) -> d
         return {"cell": name, "argv": argv}
     cfg = ["--config", str(CONFIG)]
     prep = _py(str(HERE / "c0_cell.py"), "prepare", *cfg, "--fixture", str(FIXTURE), "--deps-from", str(source),
-               "--worktree", str(wt), "--arm", arm)
+               "--worktree", str(wt), "--arm", prepare_arm(arm))
     if prep.returncode != 0:
         raise DispatchError(f"{name}: prepare failed: {prep.stderr.strip()}")
-    prompt = PACKETS[arm].read_text(encoding="utf-8") + EXEC_LINE
-    meta = {"cell": name, "pair": pair, "arm": arm, "argv": argv[1:], "start_utc": _utc(),
+    prompt = study.packets[arm].read_text(encoding="utf-8") + EXEC_LINE
+    meta = {"cell": name, "study": study.prefix, "seed": study.seed, "pair": pair, "arm": arm, "argv": argv[1:], "start_utc": _utc(),
             "claude_version": subprocess.run([claude, "--version"], capture_output=True, text=True).stdout.strip(),
             "prepare": prep.stdout.strip()}
     auth_error = None
@@ -172,6 +196,7 @@ def run_cell(pair: int, arm: str, source: Path, claude: str, dry_run: bool) -> d
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--source", type=Path, required=True)
+    ap.add_argument("--study", choices=sorted(STUDIES), default="c0")
     ap.add_argument("--cells", help="comma list like 1-raw,1-skeleton (default: all, seeded order)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
@@ -179,13 +204,14 @@ def main(argv: list[str] | None = None) -> int:
     if claude is None:
         print("error: claude CLI not found", file=sys.stderr)
         return 2
-    order = cell_order(SEED, PAIRS)
+    study = STUDIES[a.study]
+    order = cell_order(study.seed, PAIRS, study.arms)
     if a.cells:
-        wanted = {tuple((int(c.split("-")[0]), c.split("-")[1])) for c in a.cells.split(",")}
+        wanted = {(int(c.split("-", 1)[0]), c.split("-", 1)[1]) for c in a.cells.split(",")}
         order = [c for c in order if c in wanted]
     for pair, arm in order:
         try:
-            meta = run_cell(pair, arm, a.source.resolve(), claude, a.dry_run)
+            meta = run_cell(study, pair, arm, a.source.resolve(), claude, a.dry_run)
         except DispatchError as exc:
             print(f"STOP: {exc}", file=sys.stderr)
             return 2
