@@ -252,9 +252,52 @@ Question: in C0 the Raw packet told workers to read all 15 files in full. Does t
 | Reading | If Skeleton is lower than Raw-list on both primary metrics in ≥2/3 pairs, the map has an effect beyond the reading instruction (exploratory). If the medians are within ±15% or the direction is mixed, the C0 saving is attributed mainly to the read-all instruction. A pass-rate gap is reported first and takes priority |
 | Claim boundary | Exploratory, n=3, one task, one route. No general cost claim |
 
+## C0b results (2026-12-02): **Exploratory, n=3 pairs, all 6 cells passed. The C0 saving did not survive the control**
+
+Route as pre-registered. Every cell reported `apiKeySource: none` (subscription login). The order was raw-list first in every pair, as seeded.
+
+| Pair | Arm | Verify | Hidden root-cause test | Final `total_tokens` | Cache-weighted input | CLI `total_cost_usd` (list-price estimate, not billed) | Output tokens | Tool turns / `num_turns` | Hydrate calls | Denials |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Raw-list | passed | pass | 513,893 | 116,379.8 | 0.275 | 4,270 | 12 / 20 | 0 | 2 |
+| 1 | Skeleton | passed | pass | 417,360 | 104,648.9 | 0.253 | 4,410 | 12 / 23 | 0 | 0 |
+| 2 | Raw-list | passed | pass | 485,423 | 119,255.2 | 0.283 | 4,403 | 11 / 18 | 0 | 2 |
+| 2 | Skeleton | passed | pass | 541,261 | 136,196.0 | 0.311 | 3,903 | 10 / 18 | **6** | 3 |
+| 3 | Raw-list | passed | pass | 343,311 | 96,676.1 | 0.226 | 3,242 | 9 / 15 | 0 | 0 |
+| 3 | Skeleton | passed | pass | 501,916 | 131,103.4 | 0.307 | 4,519 | 10 / 19 | **5** | 3 |
+
+Paired change, Skeleton vs Raw-list: total tokens −18.8%, +11.5%, +46.2%; cache-weighted input −10.1%, +14.2%, +35.6%. Skeleton was lower on both metrics in **1/3 pairs**.
+
+| Metric | Raw-list median | Skeleton median | Change |
+|---|---|---|---|
+| Final `total_tokens` | 485,423 | 501,916 | +3.4% |
+| Cache-weighted input | 116,379.8 | 131,103.4 | +12.7% |
+| CLI cost estimate (USD, not billed) | 0.275 | 0.307 | +11.6% |
+
+**Pre-registered reading:** the direction was mixed (1/3), so the C0 saving is attributed **mainly to the Raw packet's read-all instruction, not to the skeleton map**. On this task, a plain list of the in-scope files was as cheap as the skeleton, or cheaper.
+
+All six workers made the same root-cause fix in `supply-resolver.ts` (a 3–4 line diff), and the hidden test passed in every cell. No scope drift.
+
+### What actually happened
+
+- **Raw-list workers read narrowly without any map:** 3–4 in-scope files in full (`turn-pipeline.ts`, `supply-resolver.ts`, `economy.service.ts`, sometimes `diplomacy-resolver.ts`). That is close to what C0 Skeleton workers read.
+- **This time hydrate was used**, in p2 and p3 skeleton (6 and 5 calls). Those were the two pairs where Skeleton cost *more*. Hydrated bodies plus reading `SKELETON.md` itself (about 8.7k tokens, resent as context on every later turn) cost more than reading a few whole files. p1 skeleton used no hydrate calls and was the one cheaper cell.
+- **Denials fell from 20 (C0) to 10.** All 10 were the worker's final `git diff --check` / `git status`, written as `cd ../.. && git …` or `git -C ../.. …` from `packages/server`. The no-`$(…)`/redirect line worked; the compound-`cd` form is not matched by the allow-rules.
+- C0b totals are higher than C0 Skeleton's (about 500k vs 230k), mostly from more turns (15–23 vs 12–18). Because both arms got the new verification line, **C0b and C0 numbers are not compared with each other**, as pre-registered.
+- Order limitation: Raw-list always ran first. The arm that ran second (Skeleton) gained no benefit from that.
+
+### Claim boundary
+
+Exploratory: n=3, one task, one route. Allowed claim: *on this task and route, a skeleton map gave no token saving over a plain list of the same files. The C0 −50% came from the comparison arm being told to read everything.* This does not show that skeletons never help. A larger or less familiar read set, where a plain list gives no clue which file matters, remains untested.
+
+### Artifacts
+
+`labs/glyph/runs/c0b-p{1,2,3}-{raw-list,skeleton}{.jsonl,.err,.meta.json,-verify.json,-metrics.json}`, never rewritten. Metrics come from `runs/turn_metrics.py` with the same weights as C0.
+
 ## Next
 
+0. **After C0b:** the C0 headline (−50%) should be quoted only together with C0b. The practical lever shown is *scope the task to a short file list and don't instruct full reads*. That costs nothing and needs no tooling. C1 (hydrate as the mechanism) looks weak: hydrate use went with higher cost in C0b. A skeleton test is only worth running on a task where the relevant file is not obvious from the list (a bigger read set, or vaguer naming).
+
 1. **C1 (hydrate as the mechanism):** to test lazy hydration itself, make `hydrate` the natural path. Options: put the `hydrate` usage line at the top of the packet, show a hydrate example, or drop the "you may still open files directly" line. Pre-register it as a separate protocol; do not edit C0.
-2. **C0b (instruction-matched control):** a Raw arm *without* "read every file in full" (same wording as Skeleton minus `SKELETON.md`). This separates the effect of the map from the effect of the reading instruction.
-3. Widen the allow-rules to cover the verification idioms workers actually use (`${PIPESTATUS}`, `/tmp` redirects), or tell workers the exact command form, so denials stop adding turns.
+2. ~~**C0b (instruction-matched control)**~~ done (see C0b results): the map had no effect beyond the reading instruction on this task.
+3. Denials: the "run commands as written" line halved them (C0b). The rest are `cd ../.. && git diff --check` from a subdirectory; packets could give the root-relative form explicitly.
 4. A second task (Inkstead `c94b96e`) before any generalisation. Track A n>1 only under a non-token hypothesis. Track D (observation masking) remains a candidate.

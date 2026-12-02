@@ -1,0 +1,77 @@
+{
+  "schema": "glyph-c0-verify-v1",
+  "task": "C0-echoes-a2e99bd",
+  "worktree": "c0b-p1-skeleton",
+  "head": "e920a4ff05e6e14c12a75555173619f67919eb42",
+  "utc": "2026-12-02T18:33:07Z",
+  "acceptance": {
+    "argv": [
+      "npx",
+      "vitest",
+      "run",
+      "tests/turn-resolution/turn-pipeline.test.ts"
+    ],
+    "exit": 0,
+    "tail": [
+      "\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m",
+      "\u001b[2m   Start at \u001b[22m 18:33:08",
+      "\u001b[2m   Duration \u001b[22m 604ms\u001b[2m (transform 228ms, setup 0ms, collect 375ms, tests 19ms, environment 0ms, prepare 93ms)\u001b[22m",
+      "\u001b[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.\u001b[39m"
+    ]
+  },
+  "suite": {
+    "argv": [
+      "npx",
+      "vitest",
+      "run"
+    ],
+    "exit": 0,
+    "tail": [
+      "    at runSuite (file:///C:/Users/Stephen.phillips/Documents/development/EchoesOfAion/node_modules/\u001b[4m.pnpm\u001b[24m/@vitest+runner@1.6.1/node_modules/\u001b[4m@vitest/runner\u001b[24m/dist/index.js:909:15)",
+      "    at runSuite (file:///C:/Users/Stephen.phillips/Documents/development/EchoesOfAion/node_modules/\u001b[4m.pnpm\u001b[24m/@vitest+runner@1.6.1/node_modules/\u001b[4m@vitest/runner\u001b[24m/dist/index.js:909:15)",
+      "    at runFiles (file:///C:/Users/Stephen.phillips/Documents/development/EchoesOfAion/node_modules/\u001b[4m.pnpm\u001b[24m/@vitest+runner@1.6.1/node_modules/\u001b[4m@vitest/runner\u001b[24m/dist/index.js:958:5)",
+      "    at startTests (file:///C:/Users/Stephen.phillips/Documents/development/EchoesOfAion/node_modules/\u001b[4m.pnpm\u001b[24m/@vitest+runner@1.6.1/node_modules/\u001b[4m@vitest/runner\u001b[24m/dist/index.js:967:3)"
+    ]
+  },
+  "typecheck": {
+    "argv": [
+      "npx",
+      "tsc",
+      "--noEmit",
+      "-p",
+      "tsconfig.json"
+    ],
+    "exit": 0,
+    "tail": []
+  },
+  "diff_check": {
+    "exit": 0
+  },
+  "changes": {
+    "owned": [
+      "packages/server/src/turn-resolution/supply-resolver.ts"
+    ],
+    "harness": [
+      ".skeleton/manifest.json",
+      "SKELETON.md"
+    ],
+    "drift": []
+  },
+  "diff": "diff --git a/packages/server/src/turn-resolution/supply-resolver.ts b/packages/server/src/turn-resolution/supply-resolver.ts\nindex 8df0fd6..366f098 100644\n--- a/packages/server/src/turn-resolution/supply-resolver.ts\n+++ b/packages/server/src/turn-resolution/supply-resolver.ts\n@@ -25,6 +25,9 @@ function creditPlanetCargo(\n export function resolveSupplyTurn(state: FullGameState): FullGameState {\n     const economy = normalizeEconomyState(state.economy);\n     if (economy.supplyConvoys.length === 0) {\n+        // Do not materialise an economy on legacy snapshots: resolveEconomyTurn treats\n+        // a missing `state.economy` as the legacy path for non-settling SEND_TRIBUTE.\n+        if (!state.economy) return state;\n         return { ...state, economy };\n     }\n \n",
+  "hidden_root_cause_test": {
+    "argv": [
+      "npx",
+      "vitest",
+      "run",
+      "tests/turn-resolution/supply-resolver.test.ts"
+    ],
+    "exit": 0,
+    "tail": [
+      "\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m",
+      "\u001b[2m   Start at \u001b[22m 18:34:00",
+      "\u001b[2m   Duration \u001b[22m 405ms\u001b[2m (transform 113ms, setup 0ms, collect 174ms, tests 5ms, environment 0ms, prepare 100ms)\u001b[22m",
+      "\u001b[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.\u001b[39m"
+    ]
+  },
+  "outcome": "passed"
+}
