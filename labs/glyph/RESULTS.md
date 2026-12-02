@@ -293,6 +293,29 @@ Exploratory: n=3, one task, one route. Allowed claim: *on this task and route, a
 
 `labs/glyph/runs/c0b-p{1,2,3}-{raw-list,skeleton}{.jsonl,.err,.meta.json,-verify.json,-metrics.json}`, never rewritten. Metrics come from `runs/turn_metrics.py` with the same weights as C0.
 
+## C1 pre-registration (2026-12-02): **FROZEN** at the commit containing this line
+
+Question: C0b found no saving from the skeleton on a 15-file TypeScript read set where file names pointed at the answer. Does a skeleton help on a **larger C# read set**, where the symptom surfaces far from the faulty file?
+
+| Item | Value |
+|---|---|
+| Source | An internal C# repository (owner-approved for this study; tooling code, not clinical): 41 source files, 7,480 lines, 459 xUnit tests, .NET 10. **Only numbers and hashes are published here.** The source copy, fixture, config, packets and run artifacts all stay in gitignored `fixtures/` |
+| Task (synthetic) | Bug injection, because the repository has no small fix commits with regression tests. One-character boundary fault in a helper class (an off-by-one in a lockout threshold). At baseline, exactly 2 of 459 tests fail, both end-to-end approval-lockout tests. Neither names the faulty file. The worker is told the two failing tests and the scope, not the cause |
+| Source repo (local) | `fixtures/c1-bus-source`: reference `f4e8e01` (tree equals the original commit's tree) → baseline `31fdc02` (fault) → fix `7c7dbd1` (revert plus hidden test) |
+| Fixture | `fixtures/c1-bus`, commit `8f06a4b`, tag `c1-bus-baseline`, tree `6b92ed8`, which equals the source baseline tree (checked by `build-fixture`) |
+| Dry run | Baseline verify: acceptance 1, suite 1 (2 failed / 457 passed), build 0, hidden 1 → `failed`. Reference fix: all 0, hidden 0, no drift → `passed`. Worker smoke test: `apiKeySource: none`, 0 denials, `dotnet build` and `hydrate` ran |
+| Hidden root-cause test | Four direct unit tests of the helper class (`7c7dbd1`), added only at verify time. A fix made around the helper (for example, changing the threshold passed in by the caller) fails them |
+| Read set | All 41 `src/**/*.cs`. In full **93,941** tokens; `SKELETON.md` **37,817** (−59.7%, `o200k_base` proxy). The skeleton is 4.4× C0's |
+| Arms | **Raw-list**: the 41 paths as a list, "Read what you need". **Skeleton**: `SKELETON.md` plus `hydrate` (Roslyn; symbols `Type.Member`, overloads `#2`). Same packet text otherwise, including the C0b "run commands exactly as written" line, with all commands run from the worktree root (no `cd`) |
+| Private file hashes (sha256, first 16) | `C1-bus.json` `1ec92d38a7211457`; Raw-list packet `b38ff034ab65eac8`; Skeleton packet `e6600eec521152ab` |
+| Tool blob ids (`86a4349`) | `c0_dispatch.py` `74db82f`, `c0_cell.py` `09124a1`, `skeleton_harness.py` `a815790`, `skeleton_cs/Program.cs` `55325db`, `skeleton_cs/SkeletonCs.csproj` `cfbf2eb` (Roslyn `Microsoft.CodeAnalysis.CSharp` 5.12.0 pinned), `runs/turn_metrics.py` `85de9cb` |
+| Design | n = **3 fresh pairs** |
+| Order | Seed `20261204` gives **skeleton-first, raw-list-first, skeleton-first** |
+| Route | As C0/C0b: Claude Code `2.1.334`, Sonnet 5.5, effort high, `--max-turns 80`, 45 min per cell, **subscription login only** (the batch stops if `apiKeySource` ≠ `none`). The Bash allow-rules swap `npx vitest`/`npx tsc` for `dotnet test`/`dotnet build`; everything else is the same |
+| Gate, metrics, aggregation | As C0: verify `passed`; primary metrics are final `total_tokens` and cache-weighted input (r = 0.05, writes 1.25/2.0); medians over passing cells; all pairs reported |
+| Reading | If Skeleton is lower than Raw-list on both primary metrics in ≥2/3 pairs, the map helps on this larger C# set (exploratory). If the medians are within ±15% or the direction is mixed, there is no skeleton effect here either. A pass-rate gap is reported first and takes priority |
+| Claim boundary | Exploratory, n=3, one synthetic task, one route |
+
 ## Next
 
 0. **After C0b:** the C0 headline (−50%) should be quoted only together with C0b. The practical lever shown is *scope the task to a short file list and don't instruct full reads*. That costs nothing and needs no tooling. C1 (hydrate as the mechanism) looks weak: hydrate use went with higher cost in C0b. A skeleton test is only worth running on a task where the relevant file is not obvious from the list (a bigger read set, or vaguer naming).
