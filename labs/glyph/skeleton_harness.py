@@ -12,8 +12,9 @@ replaced by `{ /* Lstart-end */ }`) and .skeleton/manifest.json (source SHA-256s
 `status` reports which skeletonised files changed since generation.
 `reset` removes the two harness artifacts and nothing else.
 
-Parsing uses the TypeScript compiler API via `skeleton_ts.mjs`
-(needs node and `npm install` in labs/glyph). Exit code 2 means refused.
+Parsing uses the TypeScript compiler API via `skeleton_ts.mjs` for .ts/.tsx
+(needs node and `npm install` in labs/glyph), and Roslyn via `skeleton_cs/` for
+.cs (needs `dotnet build -c Release labs/glyph/skeleton_cs`). Exit code 2 means refused.
 """
 from __future__ import annotations
 
@@ -29,10 +30,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 BRIDGE = HERE / "skeleton_ts.mjs"
+CS_BRIDGE_DLL = HERE / "skeleton_cs" / "bin" / "Release" / "net10.0" / "SkeletonCs.dll"
 HARNESS_VERSION = 1
 SKELETON_NAME = "SKELETON.md"
 STATE_DIR = ".skeleton"
 TS_SUFFIXES = (".ts", ".tsx", ".mts", ".cts")
+CS_SUFFIXES = (".cs",)
 DEFAULT_MIN_BODY_LINES = 4
 
 
@@ -58,13 +61,25 @@ class OutlineResult:
     typescript: str
 
 
-def _bridge(request: dict) -> dict:
+def _bridge_argv(lang: str) -> list[str]:
+    if lang == "csharp":
+        dotnet = shutil.which("dotnet")
+        if dotnet is None:
+            raise SkeletonError("dotnet not found on PATH")
+        if not CS_BRIDGE_DLL.is_file():
+            raise SkeletonError("C# bridge not built (run: dotnet build -c Release labs/glyph/skeleton_cs)")
+        return [dotnet, str(CS_BRIDGE_DLL)]
     node = shutil.which("node")
     if node is None:
         raise SkeletonError("node not found on PATH")
+    return [node, str(BRIDGE)]
+
+
+def _bridge(request: dict, lang: str = "ts") -> dict:
+    argv = _bridge_argv(lang)
     try:
         proc = subprocess.run(
-            [node, str(BRIDGE)],
+            argv,
             input=json.dumps(request).encode("utf-8"),
             capture_output=True,
             timeout=120,
@@ -76,22 +91,26 @@ def _bridge(request: dict) -> dict:
         res = json.loads(proc.stdout.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         detail = proc.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or ["no output"]
-        raise SkeletonError(f"parser bridge failed (run npm install in labs/glyph?): {detail[0]}") from exc
+        hint = "build labs/glyph/skeleton_cs?" if lang == "csharp" else "run npm install in labs/glyph?"
+        raise SkeletonError(f"parser bridge failed ({hint}): {detail[0]}") from exc
     if not res.get("ok"):
         raise SkeletonError(res.get("error", "parser bridge error"))
     return res
 
 
-def outline_text(text: str, min_body_lines: int = DEFAULT_MIN_BODY_LINES, *, tsx: bool = False) -> OutlineResult:
+def outline_text(text: str, min_body_lines: int = DEFAULT_MIN_BODY_LINES, *, tsx: bool = False,
+                 lang: str | None = None) -> OutlineResult:
     if min_body_lines < 2:
         raise SkeletonError("min_body_lines must be >= 2")
-    res = _bridge({"mode": "outline", "text": text, "minBodyLines": min_body_lines, "tsx": tsx})
+    lang = lang or ("tsx" if tsx else "ts")
+    res = _bridge({"mode": "outline", "text": text, "minBodyLines": min_body_lines, "tsx": lang == "tsx"}, lang)
     symbols = [Symbol(**s) for s in res["symbols"]]
     return OutlineResult(skeleton=res["skeleton"], symbols=symbols, typescript=res["typescript"])
 
 
-def hydrate_text(text: str, symbol: str, *, tsx: bool = False) -> str:
-    res = _bridge({"mode": "hydrate", "text": text, "symbol": symbol, "tsx": tsx})
+def hydrate_text(text: str, symbol: str, *, tsx: bool = False, lang: str | None = None) -> str:
+    lang = lang or ("tsx" if tsx else "ts")
+    res = _bridge({"mode": "hydrate", "text": text, "symbol": symbol, "tsx": lang == "tsx"}, lang)
     lines = text.splitlines()
     start, end = res["start_line"], res["end_line"]
     return "".join(f"{n:4d}| {lines[n - 1]}\n" for n in range(start, end + 1))
@@ -143,8 +162,7 @@ def _source_path(root: Path, rel: str) -> tuple[Path, str]:
     normalized = path.relative_to(root).as_posix()
     if _is_artifact(normalized):
         raise SkeletonError(f"source path conflicts with a harness artifact: {rel!r}")
-    if not normalized.endswith(TS_SUFFIXES):
-        raise SkeletonError(f"only TypeScript sources ({', '.join(TS_SUFFIXES)}) are supported: {rel!r}")
+    _lang(normalized)
     if not path.is_file():
         raise SkeletonError(f"path not found: {rel}")
     return path, normalized
@@ -152,6 +170,15 @@ def _source_path(root: Path, rel: str) -> tuple[Path, str]:
 
 def _is_tsx(rel_posix: str) -> bool:
     return rel_posix.casefold().endswith(".tsx")
+
+
+def _lang(rel_posix: str) -> str:
+    folded = rel_posix.casefold()
+    if folded.endswith(CS_SUFFIXES):
+        return "csharp"
+    if folded.endswith(TS_SUFFIXES):
+        return "tsx" if _is_tsx(folded) else "ts"
+    raise SkeletonError(f"only TypeScript ({', '.join(TS_SUFFIXES)}) and C# (.cs) sources are supported: {rel_posix!r}")
 
 
 def _artifact_paths(root: Path) -> tuple[Path, Path]:
@@ -184,6 +211,11 @@ def _harness_path(root: Path | None) -> str:
     return target.as_posix()
 
 
+def _fence(rel: str) -> str:
+    # TSX keeps the historical "ts" fence so existing TS skeletons stay byte-identical.
+    return "csharp" if _lang(rel) == "csharp" else "ts"
+
+
 def render_document(entries: list[tuple[str, OutlineResult]], min_body_lines: int, root: Path | None = None) -> str:
     harness = _harness_path(root)
     out = [
@@ -197,7 +229,7 @@ def render_document(entries: list[tuple[str, OutlineResult]], min_body_lines: in
     ]
     for rel, result in entries:
         body = result.skeleton.replace("\r\n", "\n").rstrip("\n")
-        out += [f"## {rel}", "", "```ts", body, "```", ""]
+        out += [f"## {rel}", "", f"```{_fence(rel)}", body, "```", ""]
     return "\n".join(out)
 
 
@@ -217,7 +249,7 @@ def cmd_skeleton(root: Path, rels: list[str], min_body_lines: int) -> str:
         seen.add(normalized)
         data, text = _read(path)
         try:
-            result = outline_text(text, min_body_lines, tsx=_is_tsx(normalized))
+            result = outline_text(text, min_body_lines, lang=_lang(normalized))
         except SkeletonError as exc:
             raise SkeletonError(f"{normalized}: {exc}") from exc
         entries.append((normalized, result))
@@ -252,7 +284,7 @@ def cmd_hydrate(root: Path, rel: str, symbol: str) -> str:
     path, normalized = _source_path(root, rel)
     _, text = _read(path)
     try:
-        return f"// {normalized} :: {symbol}\n" + hydrate_text(text, symbol, tsx=_is_tsx(normalized))
+        return f"// {normalized} :: {symbol}\n" + hydrate_text(text, symbol, lang=_lang(normalized))
     except SkeletonError as exc:
         raise SkeletonError(f"{normalized}: {exc}") from exc
 

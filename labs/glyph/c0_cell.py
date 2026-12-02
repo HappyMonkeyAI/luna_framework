@@ -117,7 +117,10 @@ def _unquote(path: str) -> str:
 
 
 def _is_test(path: str) -> bool:
-    return "/tests/" in f"/{path}" or path.endswith((".test.ts", ".spec.ts", ".test.tsx", ".spec.tsx"))
+    if "/tests/" in f"/{path}" or path.endswith((".test.ts", ".spec.ts", ".test.tsx", ".spec.tsx")):
+        return True
+    # C#: anything inside a *.Tests project folder.
+    return any(part.endswith(".Tests") for part in path.split("/")[:-1])
 
 
 def classify_changes(porcelain: list[str], cfg: dict) -> dict[str, list[str]]:
@@ -173,17 +176,31 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def cmd_prepare(cfg: dict, fixture: Path, deps_from: Path, worktree: Path, arm: str) -> str:
-    if arm not in ("raw", "skeleton"):
-        raise CellError("arm must be raw or skeleton")
-    if worktree.exists():
-        raise CellError(f"worktree already exists: {worktree}")
-    lock = cfg["lockfile"]
+def check_deps(cfg: dict, deps_from: Path, fixture: Path) -> str:
+    """Lockfile guard for junctioned node_modules. Configs without a lockfile (C#: NuGet restores by version) skip it."""
+    lock = cfg.get("lockfile")
+    if not lock:
+        return "deps check skipped (no lockfile)"
     # Compare git blob ids: hash-object applies the same eol normalisation as a commit would.
     deps_blob = _git(deps_from, "hash-object", "--", lock).strip()
     base_blob = _git(fixture, "rev-parse", f"{cfg['baseline_tag']}:{lock}").strip()
     if deps_blob != base_blob:
         raise CellError(f"{lock} in --deps-from ({deps_blob[:12]}) differs from baseline ({base_blob[:12]}); dependencies would not match")
+    return f"{lock} matches baseline"
+
+
+def hidden_argv(cfg: dict) -> list[str]:
+    rel = Path(cfg["hidden_test"]).relative_to(cfg["package_dir"]).as_posix()
+    template = cfg.get("hidden_cmd") or ["npx", "vitest", "run", "{rel}"]
+    return [a.replace("{rel}", rel) for a in template]
+
+
+def cmd_prepare(cfg: dict, fixture: Path, deps_from: Path, worktree: Path, arm: str) -> str:
+    if arm not in ("raw", "skeleton"):
+        raise CellError("arm must be raw or skeleton")
+    if worktree.exists():
+        raise CellError(f"worktree already exists: {worktree}")
+    check_deps(cfg, deps_from, fixture)
     _git(fixture, "worktree", "add", "-q", "--detach", str(worktree), cfg["baseline_tag"])
     for rel in cfg["node_modules_dirs"]:
         target = deps_from / rel
@@ -236,8 +253,7 @@ def cmd_verify(cfg: dict, worktree: Path, source: Path, out: Path) -> dict:
     original = hidden.read_bytes() if hidden.exists() else None
     try:
         hidden.write_bytes(_git(source, "show", f"{cfg['fix_commit']}:{cfg['hidden_test']}", binary=True))
-        rel = Path(cfg["hidden_test"]).relative_to(cfg["package_dir"]).as_posix()
-        result["hidden_root_cause_test"] = _run(["npx", "vitest", "run", rel], pkg)
+        result["hidden_root_cause_test"] = _run(hidden_argv(cfg), pkg)
     finally:
         if original is None:
             hidden.unlink(missing_ok=True)

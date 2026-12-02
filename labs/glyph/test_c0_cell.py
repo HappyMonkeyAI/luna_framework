@@ -91,5 +91,30 @@ class JunctionSafetyTests(unittest.TestCase):
             self.assertEqual(c0_cell.find_links(wt), [wt / "src" / "sneaky"])
 
 
+class ConfigGeneralisationTests(unittest.TestCase):
+    """C1 (C#) configs: no lockfile guard, dotnet hidden-test command, C# test paths."""
+
+    def test_hidden_argv_defaults_to_vitest_for_c0_config(self) -> None:
+        cfg = {"package_dir": "packages/server", "hidden_test": "packages/server/tests/a/b.test.ts"}
+        self.assertEqual(c0_cell.hidden_argv(cfg), ["npx", "vitest", "run", "tests/a/b.test.ts"])
+
+    def test_hidden_argv_uses_configured_command_with_rel_placeholder(self) -> None:
+        cfg = {"package_dir": ".", "hidden_test": "tests/X.Tests/HiddenTests.cs",
+               "hidden_cmd": ["dotnet", "test", "--filter", "FullyQualifiedName~HiddenTests", "--", "{rel}"]}
+        self.assertEqual(c0_cell.hidden_argv(cfg),
+                         ["dotnet", "test", "--filter", "FullyQualifiedName~HiddenTests", "--", "tests/X.Tests/HiddenTests.cs"])
+
+    def test_deps_check_skipped_without_lockfile(self) -> None:
+        missing = Path("definitely-missing-dir")
+        self.assertEqual(c0_cell.check_deps({"lockfile": None}, missing, missing), "deps check skipped (no lockfile)")
+
+    def test_csharp_test_project_files_are_tests(self) -> None:
+        cfg = {"owned_prefix": "src/", "harness_artifacts": ["SKELETON.md", ".skeleton/"]}
+        out = c0_cell.classify_changes(
+            [" M src/App/TaskLimiter.cs", " M tests/App.Tests/LimiterTests.cs", "?? src/App.Tests/ExtraTests.cs"], cfg)
+        self.assertEqual(out["owned"], ["src/App/TaskLimiter.cs"])
+        self.assertEqual(sorted(out["drift"]), ["src/App.Tests/ExtraTests.cs", "tests/App.Tests/LimiterTests.cs"])
+
+
 if __name__ == "__main__":
     unittest.main()

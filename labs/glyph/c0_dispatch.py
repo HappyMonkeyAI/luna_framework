@@ -26,8 +26,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 RUNS = HERE / "runs"
-CONFIG = HERE / "packets" / "C0-echoes.json"
-FIXTURE = REPO / "fixtures" / "c0-echoes"
 WORKTREES = REPO / "fixtures" / "fixture-runs"
 PAIRS = 3
 MODEL = "claude-sonnet-5-5"
@@ -49,22 +47,37 @@ class DispatchError(Exception):
     pass
 
 
+NODE_RULES = ("Bash(npx vitest run:*)", "Bash(npx tsc:*)")
+DOTNET_RULES = ("Bash(dotnet test:*)", "Bash(dotnet build:*)")
+
+
 @dataclass(frozen=True)
 class Study:
     prefix: str
     seed: int
     arms: tuple[str, str]
     packets: dict
+    config: Path
+    fixture: Path
+    runs: Path
+    bash_rules: tuple[str, ...]
 
 
 _P = HERE / "packets"
+_C1 = REPO / "fixtures" / "c1-private"  # gitignored: C1 derives from a work repo; only numbers go public
 STUDIES = {
     # C0: frozen pre-registration (RESULTS.md); seed and order must not change.
     "c0": Study("c0", 20261202, ("raw", "skeleton"),
-                {"raw": _P / "C0-raw-echoes.md", "skeleton": _P / "C0-skeleton-echoes.md"}),
+                {"raw": _P / "C0-raw-echoes.md", "skeleton": _P / "C0-skeleton-echoes.md"},
+                _P / "C0-echoes.json", REPO / "fixtures" / "c0-echoes", RUNS, NODE_RULES),
     # C0b: instruction-matched control; Raw-list gets the scope as a list, no read-all instruction.
     "c0b": Study("c0b", 20261203, ("raw-list", "skeleton"),
-                 {"raw-list": _P / "C0b-raw-list-echoes.md", "skeleton": _P / "C0b-skeleton-echoes.md"}),
+                 {"raw-list": _P / "C0b-raw-list-echoes.md", "skeleton": _P / "C0b-skeleton-echoes.md"},
+                 _P / "C0-echoes.json", REPO / "fixtures" / "c0-echoes", RUNS, NODE_RULES),
+    # C1: C# (Roslyn skeleton), 41-file read set, injected fault; config, packets and artifacts stay private.
+    "c1": Study("c1", 20261204, ("raw-list", "skeleton"),
+                {"raw-list": _C1 / "C1-raw-list-bus.md", "skeleton": _C1 / "C1-skeleton-bus.md"},
+                _C1 / "C1-bus.json", REPO / "fixtures" / "c1-bus", _C1 / "runs", DOTNET_RULES),
 }
 
 
@@ -77,13 +90,13 @@ def worker_env(base: dict[str, str]) -> dict[str, str]:
     return {k: v for k, v in base.items() if k not in BILLING_VARS}
 
 
-def worker_argv(claude: str, *, model: str, effort: str) -> list[str]:
+def worker_argv(claude: str, *, model: str, effort: str, bash_rules: tuple[str, ...] = NODE_RULES) -> list[str]:
     # Relative, as SKELETON.md prints it for worktrees in fixtures/fixture-runs/<cell>;
     # an absolute "C:/..." can't be allow-listed because ':' is the rule's prefix separator.
     hydrate = "Bash(python ../../../labs/glyph/skeleton_harness.py hydrate:*)"
     allowed = [
         "Read", "Grep", "Glob", "Edit(./**)", "Write(./**)",
-        "Bash(npx vitest run:*)", "Bash(npx tsc:*)", "Bash(git diff:*)", "Bash(git status:*)",
+        *bash_rules, "Bash(git diff:*)", "Bash(git status:*)",
         "Bash(cd:*)", "Bash(echo:*)", "Bash(ls:*)", "Bash(pwd)",
         hydrate,
     ]
@@ -131,16 +144,17 @@ def _py(*args: str) -> subprocess.CompletedProcess:
 def run_cell(study: Study, pair: int, arm: str, source: Path, claude: str, dry_run: bool) -> dict:
     name = f"{study.prefix}-p{pair}-{arm}"
     wt = WORKTREES / name
-    jsonl, err, meta_path = RUNS / f"{name}.jsonl", RUNS / f"{name}.err", RUNS / f"{name}.meta.json"
-    verify_path, metrics_path = RUNS / f"{name}-verify.json", RUNS / f"{name}-metrics.json"
+    runs = study.runs
+    jsonl, err, meta_path = runs / f"{name}.jsonl", runs / f"{name}.err", runs / f"{name}.meta.json"
+    verify_path, metrics_path = runs / f"{name}-verify.json", runs / f"{name}-metrics.json"
     for p in (jsonl, err, meta_path, verify_path, metrics_path):
         if p.exists():
             raise DispatchError(f"artifact exists, refusing to overwrite: {p.name}")
-    argv = worker_argv(claude, model=MODEL, effort=EFFORT)
+    argv = worker_argv(claude, model=MODEL, effort=EFFORT, bash_rules=study.bash_rules)
     if dry_run:
         return {"cell": name, "argv": argv}
-    cfg = ["--config", str(CONFIG)]
-    prep = _py(str(HERE / "c0_cell.py"), "prepare", *cfg, "--fixture", str(FIXTURE), "--deps-from", str(source),
+    cfg = ["--config", str(study.config)]
+    prep = _py(str(HERE / "c0_cell.py"), "prepare", *cfg, "--fixture", str(study.fixture), "--deps-from", str(source),
                "--worktree", str(wt), "--arm", prepare_arm(arm))
     if prep.returncode != 0:
         raise DispatchError(f"{name}: prepare failed: {prep.stderr.strip()}")
@@ -183,11 +197,11 @@ def run_cell(study: Study, pair: int, arm: str, source: Path, claude: str, dry_r
                   "--out", str(verify_path))
         meta["verify"] = (ver.stdout or ver.stderr).strip()
         met = _py(str(RUNS / "turn_metrics.py"), "--artifact", str(jsonl), "--cache-read-ratio", str(CACHE_READ_RATIO),
-                  *[a for p in json.loads(CONFIG.read_text(encoding="utf-8"))["read_set"] for a in ("--skeletonised", p)],
+                  *[a for p in json.loads(study.config.read_text(encoding="utf-8"))["read_set"] for a in ("--skeletonised", p)],
                   "--out", str(metrics_path))
         meta["metrics"] = "ok" if met.returncode == 0 else met.stderr.strip()
     finally:
-        rem = _py(str(HERE / "c0_cell.py"), "remove", *cfg, "--fixture", str(FIXTURE), "--worktree", str(wt))
+        rem = _py(str(HERE / "c0_cell.py"), "remove", *cfg, "--fixture", str(study.fixture), "--worktree", str(wt))
         meta["remove"] = (rem.stdout or rem.stderr).strip()
         meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
     return meta

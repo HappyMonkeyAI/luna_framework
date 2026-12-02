@@ -75,6 +75,34 @@ class StudyTests(unittest.TestCase):
         for pair in (1, 2, 3):
             self.assertEqual(sorted(a for p, a in order if p == pair), ["raw-list", "skeleton"])
 
+    def test_c0_studies_keep_node_rules_config_and_public_runs(self) -> None:
+        for key in ("c0", "c0b"):
+            s = cd.STUDIES[key]
+            self.assertEqual(s.config.name, "C0-echoes.json")
+            self.assertEqual(s.runs, cd.RUNS)
+            self.assertIn("Bash(npx vitest run:*)", s.bash_rules)
+
+    def test_c1_study_is_csharp_and_private(self) -> None:
+        s = cd.STUDIES["c1"]
+        self.assertEqual((s.prefix, s.arms), ("c1", ("raw-list", "skeleton")))
+        self.assertNotIn(s.seed, {cd.STUDIES["c0"].seed, cd.STUDIES["c0b"].seed})
+        self.assertTrue(s.runs.is_relative_to(cd.REPO / "fixtures"), "C1 artifacts must stay in gitignored fixtures/")
+        self.assertTrue(s.config.is_relative_to(cd.REPO / "fixtures"))
+        for p in s.packets.values():
+            self.assertTrue(p.is_relative_to(cd.REPO / "fixtures"))
+        self.assertIn("Bash(dotnet test:*)", s.bash_rules)
+        self.assertIn("Bash(dotnet build:*)", s.bash_rules)
+        self.assertFalse(any("npx" in r for r in s.bash_rules))
+
+    def test_worker_argv_uses_given_bash_rules(self) -> None:
+        argv = cd.worker_argv("claude", model="m", effort="high", bash_rules=cd.STUDIES["c1"].bash_rules)
+        allowed = argv[argv.index("--allowedTools") + 1].split(",")
+        self.assertIn("Bash(dotnet test:*)", allowed)
+        self.assertNotIn("Bash(npx vitest run:*)", allowed)
+        for rule in ("Read", "Grep", "Glob", "Edit(./**)", "Write(./**)"):
+            self.assertIn(rule, allowed)
+        self.assertTrue(any("skeleton_harness.py hydrate" in r for r in allowed))
+
     def test_skeleton_prepare_arm_mapping(self) -> None:
         # c0_cell.prepare only knows raw/skeleton; raw-list is prepared as raw (no SKELETON.md).
         self.assertEqual(cd.prepare_arm("raw-list"), "raw")
