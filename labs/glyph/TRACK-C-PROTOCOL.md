@@ -82,7 +82,7 @@ Aggregation rule, fixed before dispatch: report each pair; report the median per
 1. ~~`skeleton_harness.py` committed with red-first tests~~: **done**. `test_skeleton_harness.py` has 23 tests covering deterministic bytes, CRLF and non-BMP line numbers, failing closed on syntax errors, hydrate after edit, overloads, path safety, and reset removing only the artifacts. Record the commit and the `skeleton_harness.py` / `skeleton_ts.mjs` SHA-256s when freezing.
 5. Packet-level levers held constant across arms: the same exact verification commands (including `typecheck`) and the same tool-batching guidance. See `TOKEN-LEVERS.md`.
 2. Fixture commit, task packet pair, model route, n and a randomisation seed for arm order recorded in `RESULTS.md`.
-3. Run-metrics extractor extended (read-only, committed) to emit turns, hydrate calls and bypass reads, with a sidecar per pair.
+3. ~~Run-metrics extractor~~: **done**. `runs/turn_metrics.py` (`test_turn_metrics.py`, 11 tests) emits tool turns, calls, hydrate calls, bypass reads and shell mentions, plus uncached and cache-weighted input, as a sidecar that is never overwritten. Pass every skeletonised path with `--skeletonised` on **both** arms, so Raw's full reads are counted the same way.
 4. Required-reading token counts (Raw vs `SKELETON.md`) measured with `runs/token_share.py`'s tokenizer and recorded as harness-side context.
 
 ## Claim boundary

@@ -136,7 +136,7 @@ Per identifier: ` path`, ` source` = 1 token; ` normalizeEmail`, ` rawInput` = 2
 ### G-A0 run logs (re-read; still exploratory, n=1)
 
 - The first-turn input was about 15.4k tokens on both arms. That is the fixed preamble: system prompt, tool definitions and packet. All required files together were about 6 KB of text, so identifier spelling was a negligible share.
-- Run cost is driven by **turns × context**. The Glyph arm made 8 tool-call turns vs 6 for Raw, used 2× the output tokens (10,115 vs 5,212), and its final result was 254,611 vs 188,177 tokens (+35%). The extra turns went on verification workarounds: tests cannot run on Glyph form, so the worker simulated W1 decode in `%TEMP%`. Single pair, single order, so this is not a ranking.
+- Run cost is driven by **turns × context**. The Glyph arm made 10 tool-call turns vs 8 for Raw (the result items report `num_turns` 11 vs 9), used 2× the output tokens (10,115 vs 5,212), and its final result was 254,611 vs 188,177 tokens (+35%). Weighting cache reads at 0.1 gives 51,215.6 vs 40,542.7 (+26%). These counts come from `runs/turn_metrics.py`; an earlier hand count of 8 vs 6 was wrong and is corrected here. The extra turns went on verification workarounds: tests cannot run on Glyph form, so the worker simulated W1 decode in `%TEMP%`. Single pair, single order, so this is not a ranking.
 
 ### Disposition
 
@@ -148,7 +148,8 @@ Per identifier: ` path`, ` source` = 1 token; ` normalizeEmail`, ` rawInput` = 2
 | Check | Result |
 |---|---|
 | `python test_skeleton_harness.py` | 23/23 pass (needs node + `npm install` in `labs/glyph`; skipped otherwise) |
-| Full suite (`python -m unittest discover`) | 67/67 pass |
+| `python test_turn_metrics.py` | 11/11 pass. `runs/turn_metrics.py` is a read-only extractor for tool turns, calls by name, hydrate calls, bypass reads and cache-weighted input; it refuses to overwrite a sidecar |
+| Full suite (`python -m unittest discover`) | 78/78 pass |
 | Parser | TypeScript compiler API, `typescript` 5.9.3 pinned exact (7.x has no classic `createSourceFile` API) |
 | Real-TS read view | 23 non-test `.ts` files from an unrelated local project: 29,034 → 15,457 tokens (**−46.8%**, `o200k_base` proxy), 0 parse failures |
 | Line-endings fix | `.gitattributes` marks `labs/glyph/runs/*.json` `-text`. `test_committed_artifacts_reproduce_final_envelope_values` had failed on Windows checkouts because `core.autocrlf` rewrote the sidecar to CRLF |
