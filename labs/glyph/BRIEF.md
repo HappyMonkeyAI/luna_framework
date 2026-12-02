@@ -69,6 +69,8 @@ A win for Track A is **not** maximum character compression. It is:
 - `labs/glyph/LINKS.md` — discovery landscape (steal / avoid / cite)
 - `labs/glyph/TRACK-C-PROTOCOL.md` — Track C draft protocol (skeleton + lazy hydrate)
 - `labs/glyph/runs/token_share.py` — harness-side token measurement (rename vs skeleton)
+- `labs/glyph/skeleton_harness.py` + `skeleton_ts.mjs` — Track C skeleton/hydrate harness (`npm install` in `labs/glyph` first)
+- `labs/glyph/TOKEN-LEVERS.md` — desk research: ranked token-reduction levers and lab candidates
 - Parent: Luna `BRIEF.md`, `EVALUATION-PROTOCOL.md`, `RESULTS.md` for shared discipline
 
 ## Next decision

@@ -19,7 +19,7 @@
 | `python labs/glyph/test_codec.py` | 15/15 pass |
 | `python labs/glyph/test_w1_harness.py` | 24/24 pass |
 | `python labs/glyph/test_run_metrics.py` | 5/5 pass |
-| Full suite (`python -m unittest discover` from `labs/glyph`) | 44/44 pass |
+| Full suite (`python -m unittest discover` from `labs/glyph`) | 44/44 pass (at `b52d268`; see Track C tooling below for the current count) |
 | Derived G-A0 metrics | `labs/glyph/runs/g-a0-metrics.json`; repeated extraction is byte-stable and original run artifacts remain unchanged |
 | B1 W1 smoke in isolated fixture copy | Encode → Glyph edit → decode → `test:b1` pass → typecheck pass → exact reset; no fixture source change |
 
@@ -143,6 +143,18 @@ Per identifier: ` path`, ` source` = 1 token; ` normalizeEmail`, ` rawInput` = 2
 - Track A is **closed as a token-reduction route**. It may continue only under a separate, non-token hypothesis, such as whether typed names change reasoning quality. Any rerun should give the worker a harness `test` command (decode → test → re-encode), so the arm isn't penalised for friction.
 - Token reduction moves to **Track C** (skeleton + lazy hydrate): see `TRACK-C-PROTOCOL.md` (draft, not registered). The −78% above is a harness-side upper bound on read savings, not a run-level result.
 
+## Track C tooling (2026-12-02, not a model comparison)
+
+| Check | Result |
+|---|---|
+| `python test_skeleton_harness.py` | 23/23 pass (needs node + `npm install` in `labs/glyph`; skipped otherwise) |
+| Full suite (`python -m unittest discover`) | 67/67 pass |
+| Parser | TypeScript compiler API, `typescript` 5.9.3 pinned exact (7.x has no classic `createSourceFile` API) |
+| Real-TS read view | 23 non-test `.ts` files from an unrelated local project: 29,034 → 15,457 tokens (**−46.8%**, `o200k_base` proxy), 0 parse failures |
+| Line-endings fix | `.gitattributes` marks `labs/glyph/runs/*.json` `-text`. `test_committed_artifacts_reproduce_final_envelope_values` had failed on Windows checkouts because `core.autocrlf` rewrote the sidecar to CRLF |
+
+Desk research on other levers is in `TOKEN-LEVERS.md` (not lab evidence).
+
 ## Next
 
-Track C: build and freeze `skeleton_harness.py`, pick a read-heavy B4-class fixture task, and pre-register per `TRACK-C-PROTOCOL.md`. Track A n>1 only if a non-token hypothesis is registered. Track B remains deferred.
+Track C: freeze `skeleton_harness.py`, pick a read-heavy B4-class fixture task, and pre-register per `TRACK-C-PROTOCOL.md`. Track A n>1 only if a non-token hypothesis is registered. Track B remains deferred.

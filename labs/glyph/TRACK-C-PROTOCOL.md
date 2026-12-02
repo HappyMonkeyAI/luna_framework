@@ -8,7 +8,7 @@ Status: **Draft**. No dispatch until the readiness gate below is frozen and the 
 
 ## Why Track C now
 
-Track A's token hypothesis is falsified at harness level. See `RESULTS.md`, *Track A token audit*: Glyph IDs cost more tokens than English names, and source text is a small part of agent spend. A harness-side measurement of the same corpus shows a skeleton view at **−78%** of the source tokens (`runs/token_share.py`). That is an upper bound on read savings, not a run-level result. Run-level cost also depends on turn count and on how often the worker hydrates or bypasses the skeleton.
+Track A's token hypothesis is falsified at harness level. See `RESULTS.md`, *Track A token audit*: Glyph IDs cost more tokens than English names, and source text is a small part of agent spend. A harness-side measurement of the same corpus shows a skeleton view at **−78%** of the source tokens (`runs/token_share.py`). On real TypeScript (23 non-test files in an unrelated local project) the same view is **−46.8%**, because types and interfaces stay. Both are upper bounds on read savings, not run-level results. Prior art: Agentless reports that its skeleton localised bugs at least as well as full files, at about 1/7 of the cost. See `TOKEN-LEVERS.md`. Run-level cost also depends on turn count and on how often the worker hydrates or bypasses the skeleton.
 
 ## Hypothesis (C0)
 
@@ -31,13 +31,16 @@ The skeleton is a **read view only**. The worker edits the real human-named file
 | **Raw** | Full source files listed in the packet | Human source, directly |
 | **Skeleton** | `SKELETON.md`: signatures, types, docstrings and `...` bodies for the same files, plus the hydrate command | Human source, directly, after hydrating |
 
-Hydrate command (harness-owned, read-only; to be built and frozen before dispatch):
+Harness: `labs/glyph/skeleton_harness.py`, which uses the TypeScript compiler API through `skeleton_ts.mjs`, pinned `typescript` 5.9.3:
 
 ```text
-python labs/glyph/skeleton_harness.py hydrate --root <worktree> --path <file> --symbol <name>
+python labs/glyph/skeleton_harness.py skeleton --root <worktree> --path <file> [--path ...]   # writes SKELETON.md + .skeleton/manifest.json
+python labs/glyph/skeleton_harness.py hydrate  --root <worktree> --path <file> --symbol <name|Class.member>
+python labs/glyph/skeleton_harness.py status   --root <worktree>   # which skeletonised files changed
+python labs/glyph/skeleton_harness.py reset    --root <worktree>   # remove artifacts only
 ```
 
-It prints that symbol's full current source with line numbers. The worker's normal file-read tool stays available. A full read of a skeletonised file is **not forbidden**: it is recorded as a *bypass* and counted.
+Bodies of 4 or more lines are elided as `{ /* Lstart-end */ }`. `hydrate` prints the symbol's *current* source, with line numbers and JSDoc. The worker's normal file-read tool stays available. A full read of a skeletonised file is **not forbidden**: it is recorded as a *bypass* and counted.
 
 ## Fixture requirement
 
@@ -64,7 +67,8 @@ Candidate: a B4-class task from the Luna routing fixture (`b4r-*`, `b4a*`). Reco
 |---|---|---|
 | Outcome | Passed / failed / blocked / incomplete (independent) | Gate |
 | Run tokens | Final `type: "result"` `usage.total_tokens` (G-A0 extractor rule) | **Primary** |
-| Uncached input | `input_tokens − cache_read_input_tokens` from the same envelope | Secondary (closer to cost) |
+| Uncached input | `input_tokens − cache_read_input_tokens` from the same envelope | Secondary |
+| Cache-weighted input | uncached input + *r* × `cache_read_input_tokens`, with *r* = the provider's cache-read price ratio, recorded before dispatch | **Co-primary** (closest to cost) |
 | Output tokens | Final result `usage.output_tokens` | Secondary |
 | Turns | Count of assistant envelopes with tool calls | Explanatory |
 | Hydrate calls | Count of hydrate invocations | Explanatory |
@@ -75,7 +79,8 @@ Aggregation rule, fixed before dispatch: report each pair; report the median per
 
 ## Readiness gate (before any dispatch)
 
-1. `skeleton_harness.py` (`skeleton`, `hydrate`, `reset`) committed with red-first tests: deterministic output, hydrate returns exact current bytes for a symbol, and reset restores exact bytes.
+1. ~~`skeleton_harness.py` committed with red-first tests~~: **done**. `test_skeleton_harness.py` has 23 tests covering deterministic bytes, CRLF and non-BMP line numbers, failing closed on syntax errors, hydrate after edit, overloads, path safety, and reset removing only the artifacts. Record the commit and the `skeleton_harness.py` / `skeleton_ts.mjs` SHA-256s when freezing.
+5. Packet-level levers held constant across arms: the same exact verification commands (including `typecheck`) and the same tool-batching guidance. See `TOKEN-LEVERS.md`.
 2. Fixture commit, task packet pair, model route, n and a randomisation seed for arm order recorded in `RESULTS.md`.
 3. Run-metrics extractor extended (read-only, committed) to emit turns, hydrate calls and bypass reads, with a sidecar per pair.
 4. Required-reading token counts (Raw vs `SKELETON.md`) measured with `runs/token_share.py`'s tokenizer and recorded as harness-side context.
