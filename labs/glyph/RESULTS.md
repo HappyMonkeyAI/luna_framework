@@ -158,4 +158,4 @@ Desk research on other levers is in `TOKEN-LEVERS.md` (not lab evidence).
 
 ## Next
 
-Track C: candidates validated in `TRACK-C-CANDIDATES.md` (EchoesOfAion `a2e99bd` recommended). Then freeze `skeleton_harness.py`, pick a read-heavy B4-class fixture task, and pre-register per `TRACK-C-PROTOCOL.md`. Track A n>1 only if a non-token hypothesis is registered. Track B remains deferred.
+Track C: candidates validated in `TRACK-C-CANDIDATES.md` (EchoesOfAion `a2e99bd` recommended). Then build the fixture, freeze `skeleton_harness.py`, and pre-register per `TRACK-C-PROTOCOL.md`. Track A n>1 only if a non-token hypothesis is registered. Track B remains deferred.
