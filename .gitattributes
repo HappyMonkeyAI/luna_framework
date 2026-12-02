@@ -1,2 +1,3 @@
 # Frozen Glyph run evidence: byte-exact, never line-ending converted
 labs/glyph/runs/*.json -text
+labs/glyph/runs/*.jsonl -text

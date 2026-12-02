@@ -197,6 +197,14 @@ class CliTests(unittest.TestCase):
         self.assertIn("src/users.ts", manifest["sha256"])
         self.assertIn("skeleton_chars", out)
 
+    def test_hydrate_command_has_no_drive_colon(self) -> None:
+        # Claude Code allow-rules use ':' as the prefix separator, so `C:/...` cannot be matched.
+        root = HERE.parent.parent / "fixtures" / "fixture-runs" / "c0-x"
+        doc = sh.render_document([], 4, root=root)
+        line = next(ln for ln in doc.splitlines() if "hydrate" in ln and "python" in ln)
+        self.assertIn("`python ../../../labs/glyph/skeleton_harness.py hydrate --root .", line)
+        self.assertNotIn(":/", line)
+
     def test_skeleton_output_is_byte_stable(self) -> None:
         _cli("skeleton", "--root", str(self.root), "--path", "src/users.ts")
         first = (self.root / "SKELETON.md").read_bytes()

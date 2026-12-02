@@ -169,8 +169,23 @@ def _read(path: Path) -> tuple[bytes, str]:
 # --- commands ------------------------------------------------------------------
 
 
-def render_document(entries: list[tuple[str, OutlineResult]], min_body_lines: int) -> str:
-    harness = (HERE / "skeleton_harness.py").as_posix()
+def _harness_path(root: Path | None) -> str:
+    """Path to this script as the worker should type it from `root`.
+
+    Relative when possible: agent permission rules (e.g. Claude Code `Bash(prefix:*)`)
+    treat ':' as a separator, so an absolute Windows path can't be allow-listed.
+    """
+    target = HERE / "skeleton_harness.py"
+    if root is not None:
+        try:
+            return Path(os.path.relpath(target, root)).as_posix()
+        except ValueError:  # different drive
+            pass
+    return target.as_posix()
+
+
+def render_document(entries: list[tuple[str, OutlineResult]], min_body_lines: int, root: Path | None = None) -> str:
+    harness = _harness_path(root)
     out = [
         "# Skeleton view (Track C, read-only)",
         "",
@@ -208,7 +223,7 @@ def cmd_skeleton(root: Path, rels: list[str], min_body_lines: int) -> str:
         entries.append((normalized, result))
         hashes[normalized] = hashlib.sha256(data).hexdigest()
         source_chars += len(text)
-    document = render_document(entries, min_body_lines)
+    document = render_document(entries, min_body_lines, root=root)
     manifest = {
         "schema": "glyph-skeleton-manifest-v1",
         "harness_version": HARNESS_VERSION,

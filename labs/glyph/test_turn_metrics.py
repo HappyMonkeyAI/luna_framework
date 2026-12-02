@@ -100,6 +100,43 @@ class TurnMetricsTests(unittest.TestCase):
             self.assertEqual(data["artifact"]["sha256"], before)
             self.assertEqual(tm.main(argv), 2)
 
+    def test_jsonl_artifact_loads(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            art = Path(tmp) / "run.jsonl"
+            art.write_text("\n".join(json.dumps(x) for x in SAMPLE) + "\n", encoding="utf-8")
+            self.assertEqual(tm.load_artifact(art), SAMPLE)
+
+    def test_anthropic_usage_normalised_and_weighted(self) -> None:
+        init = {"type": "system", "subtype": "init", "apiKeySource": "none", "model": "claude-sonnet-5-5"}
+        cc_tools = [
+            _assistant("c1", [("Read", {"file_path": W + "\\src\\domain\\users.ts"}), ("Read", {"file_path": W + "\\SKELETON.md"})]),
+            _assistant("c2", [("Bash", {"command": "python C:/lab/skeleton_harness.py hydrate --root . --path src/api/routes.ts --symbol Router.handle"})]),
+        ]
+        result = {
+            "type": "result", "num_turns": 3, "total_cost_usd": 0.5,
+            "usage": {"input_tokens": 100, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 10000,
+                      "output_tokens": 50, "cache_creation": {"ephemeral_5m_input_tokens": 200, "ephemeral_1h_input_tokens": 800}},
+        }
+        m = tm.build_metrics([init, *cc_tools, result], skeletonised=SKELETONISED, cache_read_ratio=0.05,
+                             cache_write_5m_ratio=1.25, cache_write_1h_ratio=2.0)
+        u = m["final_result_usage"]
+        self.assertEqual(m["usage_schema"], "anthropic")
+        self.assertEqual(u["input_tokens"], 11100)  # all input, cached or not
+        self.assertEqual(u["cache_read_input_tokens"], 10000)
+        self.assertEqual(u["cache_creation_input_tokens"], 1000)
+        self.assertEqual(u["total_tokens"], 11150)
+        self.assertEqual(m["uncached_input"], 1100)
+        self.assertAlmostEqual(m["cache_weighted_input"], 100 + 250 + 1600 + 500)
+        self.assertEqual(m["api_key_source"], "none")
+        self.assertEqual(m["reported_cost_usd"], 0.5)
+        self.assertEqual(m["tool_turns"], 2)
+        self.assertEqual(m["hydrate_calls"], 1)
+        self.assertEqual(m["bypass_reads"], {"src/domain/users.ts": 1})
+
+    def test_qwen_usage_schema_unchanged(self) -> None:
+        self.assertEqual(self.m["usage_schema"], "total_tokens")
+        self.assertIsNone(self.m["api_key_source"])
+
     def test_g_a0_artifacts_turn_counts(self) -> None:
         raw = tm.build_metrics(tm.load_artifact(RUNS / "g-a0-raw-qwen.json"), skeletonised=[], cache_read_ratio=0.1)
         glyph = tm.build_metrics(tm.load_artifact(RUNS / "g-a0-glyph-qwen.json"), skeletonised=[], cache_read_ratio=0.1)
