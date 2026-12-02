@@ -316,9 +316,46 @@ Question: C0b found no saving from the skeleton on a 15-file TypeScript read set
 | Reading | If Skeleton is lower than Raw-list on both primary metrics in ≥2/3 pairs, the map helps on this larger C# set (exploratory). If the medians are within ±15% or the direction is mixed, there is no skeleton effect here either. A pass-rate gap is reported first and takes priority |
 | Claim boundary | Exploratory, n=3, one synthetic task, one route |
 
+## C1 results (2026-12-02): **Exploratory, n=3 pairs, all 6 cells passed. The skeleton cost more in every pair**
+
+Route as pre-registered. Every cell reported `apiKeySource: none` (subscription login). The order was as seeded. Run artifacts are kept privately in `fixtures/c1-private/runs/`.
+
+| Pair | Arm | Verify | Hidden root-cause test | Final `total_tokens` | Cache-weighted input | CLI `total_cost_usd` (list-price estimate, not billed) | Output tokens | Tool turns / `num_turns` | Hydrate calls | `Read` calls on read-set files | Denials |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Raw-list | passed | pass | 231,879 | 63,712.5 | 0.149 | 2,197 | 7 / 11 | 0 | 2 | 0 |
+| 1 | Skeleton | passed | pass | 286,672 | 74,348.7 | 0.176 | 2,683 | 8 / 16 | 4 | 0 | 0 |
+| 2 | Raw-list | passed | pass | 229,555 | 52,507.2 | 0.128 | 2,263 | 7 / 11 | 0 | 2 | 0 |
+| 2 | Skeleton | passed | pass | 255,079 | 56,386.3 | 0.134 | 2,075 | 8 / 13 | 1 | 1 | 0 |
+| 3 | Raw-list | passed | pass | 174,435 | 51,427.0 | 0.123 | 1,978 | 5 / 10 | 0 | 2 | 0 |
+| 3 | Skeleton | passed | pass | 223,977 | 53,892.4 | 0.130 | 2,248 | 7 / 13 | 4 | 0 | 0 |
+
+Paired change, Skeleton vs Raw-list: total tokens +23.6%, +11.1%, +28.4%; cache-weighted input +16.7%, +7.4%, +4.8%. Skeleton was **higher in 3/3 pairs** on both primary metrics.
+
+| Metric | Raw-list median | Skeleton median | Change |
+|---|---|---|---|
+| Final `total_tokens` | 229,555 | 255,079 | +11.1% |
+| Cache-weighted input | 52,507.2 | 56,386.3 | +7.4% |
+
+**Pre-registered reading:** there was no skeleton saving on this larger C# set. The direction was consistently against it.
+
+All six workers fixed the fault in the helper class itself with a one-line change, and the hidden root-cause tests passed in every cell. **0 denials** in all 6 cells: running every command from the worktree root fixed the C0b leftovers.
+
+### What actually happened
+
+- **Workers navigated by searching for the symptom, not by the map.** Every Raw-list worker read the failing test, ran one `Grep` for the symptom word, opened the helper file and a 50–60-line slice of its caller, and fixed it. That is 2 `Read` calls (one whole file) out of 41 files.
+- **Skeleton workers did the same search, then added steps.** They read slices of `SKELETON.md` (no worker read the whole 37.8k-token file) and hydrated 1–4 bodies, ending at the same file. The extra turns, each with the context resent, are the extra cost.
+- The design hypothesis was that the faulty file is not obvious from the list. It didn't matter: a text search on the symptom found it immediately. A skeleton could only add value where search fails, for example when the symptom vocabulary doesn't appear in the faulty code.
+- Runs were much shorter than in C0/C0b (10–16 turns, about 0.13–0.18 USD list-price estimate), so this task was easy for both arms.
+
+### Claim boundary
+
+Exploratory: n=3, one synthetic C# task, one route. Allowed claim: *on this task and route, a C# skeleton map cost 5–28% more than a plain file list, with the same verified fix.* Together with C0b, there is now **no evidence of a skeleton saving** in Claude Code on either language. The working levers remain scoping (C0b) and exact commands (denials 20 → 10 → 0).
+
 ## Next
 
-0. **After C0b:** the C0 headline (−50%) should be quoted only together with C0b. The practical lever shown is *scope the task to a short file list and don't instruct full reads*. That costs nothing and needs no tooling. C1 (hydrate as the mechanism) looks weak: hydrate use went with higher cost in C0b. A skeleton test is only worth running on a task where the relevant file is not obvious from the list (a bigger read set, or vaguer naming).
+0. **After C1:** stop the skeleton line in Claude Code. It is beaten by `Grep` plus a scoped list on both tasks so far. Port nothing further. The practical output of Track C is the prompt rules, now in the fan-out guide (`spark.ai.agent-fanout` branch `docs/scoped-file-lists`). Only revisit skeletons for a task where text search can't find the cause.
+
+0a. **After C0b:** the C0 headline (−50%) should be quoted only together with C0b. The practical lever shown is *scope the task to a short file list and don't instruct full reads*. That costs nothing and needs no tooling. C1 (hydrate as the mechanism) looks weak: hydrate use went with higher cost in C0b. A skeleton test is only worth running on a task where the relevant file is not obvious from the list (a bigger read set, or vaguer naming).
 
 1. **C1 (hydrate as the mechanism):** to test lazy hydration itself, make `hydrate` the natural path. Options: put the `hydrate` usage line at the top of the packet, show a hydrate example, or drop the "you may still open files directly" line. Pre-register it as a separate protocol; do not edit C0.
 2. ~~**C0b (instruction-matched control)**~~ done (see C0b results): the map had no effect beyond the reading instruction on this task.
