@@ -149,13 +149,46 @@ Per identifier: ` path`, ` source` = 1 token; ` normalizeEmail`, ` rawInput` = 2
 |---|---|
 | `python test_skeleton_harness.py` | 23/23 pass (needs node + `npm install` in `labs/glyph`; skipped otherwise) |
 | `python test_turn_metrics.py` | 11/11 pass. `runs/turn_metrics.py` is a read-only extractor for tool turns, calls by name, hydrate calls, bypass reads and cache-weighted input; it refuses to overwrite a sidecar |
-| Full suite (`python -m unittest discover`) | 78/78 pass |
+| `python test_c0_cell.py` | 6/6 pass (change classification; junction-safe removal never touches the link target) |
+| Full suite (`python -m unittest discover`) | 86/86 pass (25 skeleton, 11 turn metrics, 6 cell, 15 codec, 24 W1, 5 run metrics) |
 | Parser | TypeScript compiler API, `typescript` 5.9.3 pinned exact (7.x has no classic `createSourceFile` API) |
 | Real-TS read view | 23 non-test `.ts` files from an unrelated local project: 29,034 → 15,457 tokens (**−46.8%**, `o200k_base` proxy), 0 parse failures |
 | Line-endings fix | `.gitattributes` marks `labs/glyph/runs/*.json` `-text`. `test_committed_artifacts_reproduce_final_envelope_values` had failed on Windows checkouts because `core.autocrlf` rewrote the sidecar to CRLF |
 
 Desk research on other levers is in `TOKEN-LEVERS.md` (not lab evidence).
 
+## C0 pre-registration (2026-12-02): **DRAFT, route pending**
+
+Do not dispatch until the route row is filled and committed. Every other row is frozen as of commit `9266f12`.
+
+| Item | Value |
+|---|---|
+| Task | `C0-echoes-a2e99bd` (`packets/C0-echoes.json`). The symptom is the failing pipeline test `Turn pipeline treaty lifecycle > persists proposal and lifecycle actions through the returned next-turn state`. The root cause is in `supply-resolver.ts` and the packet does not name it |
+| Source | EchoesOfAion (owner's public repo). Baseline `cdf5eff`, the parent of reference fix `a2e99bd` (11 lines, 1 file) |
+| Fixture | `fixtures/c0-echoes` (gitignored), commit `e920a4ff05e6e14c12a75555173619f67919eb42`, tag `c0-echoes-baseline`, tree `1cb9b503d712501d5011c7f493f832452e731195`, which **equals the source baseline tree** (checked by `c0_cell.py build-fixture`) |
+| Dependencies | Junctioned from the owner's EchoesOfAion checkout. `pnpm-lock.yaml` blob id checked equal to the baseline on every `prepare` |
+| Baseline behaviour | Full server suite: 1 failed / 768 passed / 22 skipped. The only failure is the target test. Typecheck passes |
+| Reference-fix behaviour | 769 passed / 0 failed. Typecheck passes. The hidden root-cause test (`a2e99bd`'s `supply-resolver.test.ts`) passes; it fails at baseline |
+| Read set | 15 files: `turn-resolution/*.ts` (14) + `services/economy.service.ts`. Raw arm **43,129** tokens in full; Skeleton arm `SKELETON.md` **8,686** tokens (−79.9%, `o200k_base` proxy) |
+| Packets | `packets/C0-raw-echoes.md`, `packets/C0-skeleton-echoes.md`. They differ only in the arm label, required reading and one skeleton handoff line, as the template allows |
+| Tool blob ids (`git rev-parse 9266f12:labs/glyph/<path>`) | `skeleton_harness.py` `5780094`, `skeleton_ts.mjs` `63bbffe`, `c0_cell.py` `548f2fa`, `runs/turn_metrics.py` `4b89364`, `packets/C0-echoes.json` `fbc77de`, raw packet `741f988`, skeleton packet `72456cd` |
+| Design | n = **3 pairs**, one fresh worktree per cell from the tag, removed after verify |
+| Order | Seed `20261202`: `random.Random(20261202).choice(['raw-first','skeleton-first'])` drawn 3 times gives **raw-first, skeleton-first, raw-first** |
+| Route | **PENDING (owner decision)**: provider, model, CLI version and approval mode, the same for all 6 cells |
+| Cache-read ratio *r* | Set with the route, from that provider's published price ratio. Raw totals and uncached input are reported as well |
+| Primary metrics | Final-result `total_tokens`, plus cache-weighted input (`runs/turn_metrics.py`, run with `--skeletonised` for all 15 read-set paths on **both** arms) |
+| Gate | `c0_cell.py verify` outcome `passed`: acceptance, full suite, typecheck and `git diff --check` all exit 0, ≥1 owned change, no drift |
+| Secondary | Hidden root-cause test pass (fixed the real cause vs patched around it); tool turns; hydrate calls; bypass reads |
+| Aggregation | Report all 3 pairs. Median per arm over **passing** cells only. Paired pass/fail counts. No averaging across failed cells |
+| Claim boundary | Exploratory, n=3, one task, one route. Direction only; no general cost claim |
+
+### Dry run (tooling evidence, no worker)
+
+`c0-dry` skeleton cell went through prepare → verify (baseline: acceptance 1, suite 1, typecheck 0, hidden 1 → `failed`) → apply the reference fix → verify (all 0, hidden 0, no drift → `passed`) → remove. The owner's EchoesOfAion `node_modules` entry count (288) and clean `git status` were unchanged afterwards. Two defects were found and fixed before freezing:
+
+- `git archive` on a Windows checkout produced CRLF bytes. The build now forces `core.autocrlf=false` and asserts tree equality.
+- The lockfile guard compared a CRLF working file with an LF blob. It now compares blob ids.
+
 ## Next
 
-Track C: candidates validated in `TRACK-C-CANDIDATES.md` (EchoesOfAion `a2e99bd` recommended). Then build the fixture, freeze `skeleton_harness.py`, and pre-register per `TRACK-C-PROTOCOL.md`. Track A n>1 only if a non-token hypothesis is registered. Track B remains deferred.
+Fill the C0 route row, commit, then dispatch per the seeded order. Track A n>1 only if a non-token hypothesis is registered. Track B remains deferred. Track D (observation masking) waits for C0.
