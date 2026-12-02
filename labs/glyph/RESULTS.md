@@ -234,6 +234,24 @@ Exploratory: n=3 pairs, one task, one route (Claude Code 2.1.334, Sonnet 5.5, ef
 
 `labs/glyph/runs/c0-p{1,2,3}-{raw,skeleton}{.jsonl,.err,.meta.json,-verify.json,-metrics.json}`. The JSONL files are the raw stream-json logs and are never rewritten. Metrics come from `runs/turn_metrics.py` with r=0.05 and cache-write weights 1.25 (5-minute) / 2.0 (1-hour).
 
+## C0b pre-registration (2026-12-02): **FROZEN** at the commit containing this line
+
+Question: in C0 the Raw packet told workers to read all 15 files in full. Does the saving survive when the Raw arm gets the same scope **without** that instruction?
+
+| Item | Value |
+|---|---|
+| Task, fixture, dependencies, gate, metrics, cache weights, aggregation | **Identical to C0** (above). The fixture was re-checked: commit `e920a4f`, tree `1cb9b50` |
+| Arms | **Raw-list**: the 15 read-set paths as a list, "Read what you need", with no skeleton and no read-all instruction. **Skeleton**: as in C0, minus the "same set the Raw arm reads in full" phrase |
+| Change to both arms | One added line: run each command exactly as written, one per call, with no `echo $?`, `${PIPESTATUS}`, `$(…)` or redirects. This is meant to stop the C0 denial loops. Because it applies to both arms, C0b numbers are **not** directly comparable with C0 numbers |
+| Packets | `packets/C0b-raw-list-echoes.md` (blob `2ba26e2`) and `packets/C0b-skeleton-echoes.md` (blob `a70cb9f`). They differ only in the arm label, required reading and one handoff line |
+| Tool blob ids (`9f08916`) | `c0_dispatch.py` `af01438` (adds `--study c0b`; the C0 seed and order are unchanged and tested). All other tools are as in C0: `c0_cell.py` `548f2fa`, `skeleton_harness.py` `155689f`, `skeleton_ts.mjs` `63bbffe`, `runs/turn_metrics.py` `85de9cb`. Raw-list is prepared as a plain worktree (no `SKELETON.md`) |
+| Design | n = **3 fresh pairs**; C0 cells are not reused |
+| Order | Seed `20261203`, drawn the same way as C0, gives **raw-list-first in all 3 pairs**. This is kept as drawn. Possible order effects (for example, CLI-side cache warm-up) therefore all fall on the same side, which is disclosed as a limitation. Each `claude -p` run is a fresh session with `--no-session-persistence` |
+| Route | Identical to C0: Claude Code `2.1.334`, Sonnet 5.5, effort high, the same flags and allow-rules. **Subscription login only**; the batch stops if `apiKeySource` ≠ `none` |
+| Artifacts | `runs/c0b-p{1,2,3}-{raw-list,skeleton}{.jsonl,.err,.meta.json,-verify.json,-metrics.json}` |
+| Reading | If Skeleton is lower than Raw-list on both primary metrics in ≥2/3 pairs, the map has an effect beyond the reading instruction (exploratory). If the medians are within ±15% or the direction is mixed, the C0 saving is attributed mainly to the read-all instruction. A pass-rate gap is reported first and takes priority |
+| Claim boundary | Exploratory, n=3, one task, one route. No general cost claim |
+
 ## Next
 
 1. **C1 (hydrate as the mechanism):** to test lazy hydration itself, make `hydrate` the natural path. Options: put the `hydrate` usage line at the top of the packet, show a hydrate example, or drop the "you may still open files directly" line. Pre-register it as a separate protocol; do not edit C0.
