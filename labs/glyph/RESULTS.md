@@ -372,9 +372,39 @@ Question: C0b and C1 showed that a skeleton offered *up front* costs more than a
 | Reading | If List+fallback is lower on both primary metrics in ≥2/3 pairs, the rule helps on grep-resistant faults. If the medians are within ±15% or the direction is mixed, it doesn't. A pass-rate gap is reported first and takes priority. If no fallback worker builds the map, the result says only that the rule costs nothing when unused. It then says **nothing** about the map, and the task was not grep-resistant enough |
 | Claim boundary | Exploratory, n=3, one synthetic task, one route |
 
+## C2 results (2026-12-02): **Exploratory, n=3 pairs, all 6 cells passed. No worker built the map**
+
+Route as pre-registered. Every cell reported `apiKeySource: none`. The order was as seeded. Artifacts are private in `fixtures/c2-private/runs/`.
+
+| Pair | Arm | Verify | Hidden root-cause test | Final `total_tokens` | Cache-weighted input | CLI `total_cost_usd` (list-price estimate, not billed) | Output tokens | Tool turns / `num_turns` | Map built | `Read` calls on read-set files | Denials |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | List | passed | pass | 231,732 | 57,323.8 | 0.145 | 3,032 | 9 / 14 | – | 1 | 0 |
+| 1 | List+fallback | passed | pass | 373,969 | 89,059.4 | 0.214 | 3,594 | 11 / 19 | **no** | 4 | 0 |
+| 2 | List | passed | pass | 246,194 | 45,764.8 | 0.120 | 2,895 | 10 / 14 | – | 1 | 0 |
+| 2 | List+fallback | passed | pass | 222,854 | 49,928.8 | 0.125 | 2,554 | 8 / 12 | **no** | 1 | 0 |
+| 3 | List | passed | pass | 256,957 | 54,078.8 | 0.139 | 3,068 | 9 / 15 | – | 3 | 0 |
+| 3 | List+fallback | passed | pass | 216,320 | 35,808.2 | 0.100 | 2,816 | 10 / 13 | **no** | 1 | 0 |
+
+Paired change, List+fallback vs List: total tokens +61.4%, −9.5%, −15.8%; cache-weighted input +55.4%, +9.1%, −33.8%. Lower on both metrics in **1/3 pairs**. Medians: total 246,194 → 222,854 (−9.5%); cache-weighted 54,078.8 → 49,928.8 (−7.7%).
+
+**Pre-registered reading:** no List+fallback worker built the map (0 generate runs, 0 hydrate calls, no harness artifacts). Per the pre-registration, this result says only that **the rule costs nothing systematic when unused**. The arm differences are run-to-run variance, with p1's +61% coming from extra caller reading, not from the rule. It says **nothing about the map**, and the task was not grep-resistant enough.
+
+All six workers repaired the statement builder itself, and the hidden tests passed in every cell. 0 denials.
+
+### What actually happened
+
+- **Searching never "missed".** With no error text in the output, workers searched for the endpoint (`BadRequest`, then `consent`, then the consent handler), followed the statement type by name, read the builder file, and spotted the swapped fields. That took 3–6 `Grep` calls and 1–4 reads, with every search turning up something to follow. The rule's trigger ("two searches haven't shown the cause") was never met, so following identifiers from the test was enough even without symptom text.
+- Making a fault that search can't find is harder than expected. Removing the error text wasn't enough while the call chain is named consistently (endpoint → handler → statement type → builder). A real search failure probably needs a broken *name* trail: dynamic dispatch, configuration or reflection, generated code, or a cross-language or cross-process boundary.
+
+### Claim boundary
+
+Exploratory: n=3, one synthetic task, one route. Allowed claim: *on this task, adding the conditional map rule did not change how workers searched and caused no systematic cost.* It is not evidence that the map helps or hurts when search fails.
+
 ## Next
 
-0. **After C1:** stop the skeleton line in Claude Code. It is beaten by `Grep` plus a scoped list on both tasks so far. Port nothing further. The practical output of Track C is the prompt rules, now in the fan-out guide (`spark.ai.agent-fanout` branch `docs/scoped-file-lists`). Only revisit skeletons for a task where text search can't find the cause.
+0. **After C2:** across C0b, C1 and C2 (TypeScript and C#), a scoped file list plus exact commands was enough every time. Workers navigate by `Grep` and following identifiers, and no task so far defeated that. The conditional rule is **harmless but unproven**. Keep it out of the fan-out guide until a task where search actually fails shows it helps. Further skeleton work only pays off with such a task (see the C2 notes on broken name trails).
+
+0b. **After C1:** stop the skeleton line in Claude Code. It is beaten by `Grep` plus a scoped list on both tasks so far. Port nothing further. The practical output of Track C is the prompt rules, now in the fan-out guide (`spark.ai.agent-fanout` branch `docs/scoped-file-lists`). Only revisit skeletons for a task where text search can't find the cause.
 
 0a. **After C0b:** the C0 headline (−50%) should be quoted only together with C0b. The practical lever shown is *scope the task to a short file list and don't instruct full reads*. That costs nothing and needs no tooling. C1 (hydrate as the mechanism) looks weak: hydrate use went with higher cost in C0b. A skeleton test is only worth running on a task where the relevant file is not obvious from the list (a bigger read set, or vaguer naming).
 
