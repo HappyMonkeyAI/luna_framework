@@ -351,6 +351,27 @@ All six workers fixed the fault in the helper class itself with a one-line chang
 
 Exploratory: n=3, one synthetic C# task, one route. Allowed claim: *on this task and route, a C# skeleton map cost 5–28% more than a plain file list, with the same verified fix.* Together with C0b, there is now **no evidence of a skeleton saving** in Claude Code on either language. The working levers remain scoping (C0b) and exact commands (denials 20 → 10 → 0).
 
+## C2 pre-registration (2026-12-02): **FROZEN** at the commit containing this line
+
+Question: C0b and C1 showed that a skeleton offered *up front* costs more than a plain list when text search finds the cause. Does a **conditional** rule pay off on a task where the symptom gives search nothing useful? The rule: "if two searches miss, build the map".
+
+| Item | Value |
+|---|---|
+| Source | The same internal C# repository as C1 (owner-approved; only numbers and hashes published). Source copy, fixture, config, packets and artifacts in gitignored `fixtures/` |
+| Task (synthetic) | One injected fault in a statement builder: two fields written under each other's names. Nothing in the repository's own unit tests catches it. At baseline, 15 of 459 tests fail, all end-to-end on the consent path. The visible symptom is an HTTP `BadRequest` from the consent endpoint, **with no error text in the test output**. The rejection happens in innocent checking code, two files away from the fault |
+| Source repo (local) | `fixtures/c2-bus-source`: reference `f4e8e01` (original tree) → baseline `d48b851` → fix `c32c20e` (revert plus hidden test) |
+| Fixture | `fixtures/c2-bus`, commit `3b09540`, tag `c2-bus-baseline`, tree `9188d3c` = source baseline tree |
+| Dry run | Baseline: acceptance 1, suite 1, build 0, hidden 1 → `failed`. Reference fix: all 0, hidden 0, no drift → `passed`. Smoke test: `apiKeySource: none`, 0 denials, and `skeleton --dir src` plus `hydrate` ran in a plain worktree |
+| Hidden root-cause test | 3 direct tests of the statement builder (`c32c20e`): the signed bytes carry each field under its own name, plus a round trip. A workaround in the parser or the checkers fails them |
+| Arms | **List**: the 41 paths as a list, "Read what you need" (C1 Raw-list wording, the current fan-out guide practice). **List+fallback**: identical, plus one section: *if two searches for names or messages from the failing test haven't shown the cause, run `skeleton --root . --dir src`, then search or read the parts of `SKELETON.md` you need (not the whole file), and hydrate or open bodies*. Both are plain worktrees with no map pre-built. **Both arms have the same allow-list**, including the generate command |
+| Private file hashes (sha256, first 16) | `C2-bus.json` `5f4f4a9755ba9b91`; List packet `77a5ced8b6838540`; List+fallback packet `3d1ea676e226d21d` |
+| Tool blob ids (`94cd2bd`) | `c0_dispatch.py` `f4a8529`, `c0_cell.py` `09124a1`, `skeleton_harness.py` `3484824` (adds `--dir`), `skeleton_cs/Program.cs` `55325db`, `runs/turn_metrics.py` `85de9cb` |
+| Design / order | n = **3 fresh pairs**. Seed `20261205`: **list-first, fallback-first, list-first** |
+| Route | As C1: Claude Code `2.1.334`, Sonnet 5.5, effort high, `--max-turns 80`, 45 min per cell, subscription login only. Allow-rules: `dotnet test`, `dotnet build`, `git diff`/`git status`, `cd`, `echo`, `ls`, `pwd`, `hydrate`, and `skeleton` (generate) |
+| Gate, metrics, aggregation | As C0/C1. Also recorded: whether each List+fallback worker built the map, and after how many searches |
+| Reading | If List+fallback is lower on both primary metrics in ≥2/3 pairs, the rule helps on grep-resistant faults. If the medians are within ±15% or the direction is mixed, it doesn't. A pass-rate gap is reported first and takes priority. If no fallback worker builds the map, the result says only that the rule costs nothing when unused. It then says **nothing** about the map, and the task was not grep-resistant enough |
+| Claim boundary | Exploratory, n=3, one synthetic task, one route |
+
 ## Next
 
 0. **After C1:** stop the skeleton line in Claude Code. It is beaten by `Grep` plus a scoped list on both tasks so far. Port nothing further. The practical output of Track C is the prompt rules, now in the fan-out guide (`spark.ai.agent-fanout` branch `docs/scoped-file-lists`). Only revisit skeletons for a task where text search can't find the cause.
