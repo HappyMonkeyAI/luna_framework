@@ -82,16 +82,16 @@ def _bridge(request: dict) -> dict:
     return res
 
 
-def outline_text(text: str, min_body_lines: int = DEFAULT_MIN_BODY_LINES) -> OutlineResult:
+def outline_text(text: str, min_body_lines: int = DEFAULT_MIN_BODY_LINES, *, tsx: bool = False) -> OutlineResult:
     if min_body_lines < 2:
         raise SkeletonError("min_body_lines must be >= 2")
-    res = _bridge({"mode": "outline", "text": text, "minBodyLines": min_body_lines})
+    res = _bridge({"mode": "outline", "text": text, "minBodyLines": min_body_lines, "tsx": tsx})
     symbols = [Symbol(**s) for s in res["symbols"]]
     return OutlineResult(skeleton=res["skeleton"], symbols=symbols, typescript=res["typescript"])
 
 
-def hydrate_text(text: str, symbol: str) -> str:
-    res = _bridge({"mode": "hydrate", "text": text, "symbol": symbol})
+def hydrate_text(text: str, symbol: str, *, tsx: bool = False) -> str:
+    res = _bridge({"mode": "hydrate", "text": text, "symbol": symbol, "tsx": tsx})
     lines = text.splitlines()
     start, end = res["start_line"], res["end_line"]
     return "".join(f"{n:4d}| {lines[n - 1]}\n" for n in range(start, end + 1))
@@ -150,6 +150,10 @@ def _source_path(root: Path, rel: str) -> tuple[Path, str]:
     return path, normalized
 
 
+def _is_tsx(rel_posix: str) -> bool:
+    return rel_posix.casefold().endswith(".tsx")
+
+
 def _artifact_paths(root: Path) -> tuple[Path, Path]:
     return root / SKELETON_NAME, root / STATE_DIR
 
@@ -198,7 +202,7 @@ def cmd_skeleton(root: Path, rels: list[str], min_body_lines: int) -> str:
         seen.add(normalized)
         data, text = _read(path)
         try:
-            result = outline_text(text, min_body_lines)
+            result = outline_text(text, min_body_lines, tsx=_is_tsx(normalized))
         except SkeletonError as exc:
             raise SkeletonError(f"{normalized}: {exc}") from exc
         entries.append((normalized, result))
@@ -233,7 +237,7 @@ def cmd_hydrate(root: Path, rel: str, symbol: str) -> str:
     path, normalized = _source_path(root, rel)
     _, text = _read(path)
     try:
-        return f"// {normalized} :: {symbol}\n" + hydrate_text(text, symbol)
+        return f"// {normalized} :: {symbol}\n" + hydrate_text(text, symbol, tsx=_is_tsx(normalized))
     except SkeletonError as exc:
         raise SkeletonError(f"{normalized}: {exc}") from exc
 

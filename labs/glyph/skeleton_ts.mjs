@@ -1,7 +1,7 @@
 // Track C parser bridge: TypeScript compiler API (pinned in labs/glyph/package.json).
 // Reads one JSON request on stdin, writes one JSON response on stdout. Never writes files.
 //
-// request:  {"mode": "outline", "text": "...", "minBodyLines": 4}
+// request:  {"mode": "outline", "text": "...", "minBodyLines": 4, "tsx": false}
 //           {"mode": "hydrate", "text": "...", "symbol": "Class.method"}
 // response: {"ok": true, ...} | {"ok": false, "error": "..."}
 import ts from "typescript";
@@ -67,8 +67,9 @@ function collect(sf) {
   return out;
 }
 
-function parse(text) {
-  const sf = ts.createSourceFile("input.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+function parse(text, tsx) {
+  const kind = tsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const sf = ts.createSourceFile(tsx ? "input.tsx" : "input.ts", text, ts.ScriptTarget.Latest, true, kind);
   const diags = sf.parseDiagnostics || [];
   if (diags.length) {
     const d = diags[0];
@@ -78,8 +79,8 @@ function parse(text) {
   return sf;
 }
 
-function outline(text, minBodyLines) {
-  const sf = parse(text);
+function outline(text, minBodyLines, tsx) {
+  const sf = parse(text, tsx);
   const items = collect(sf);
   const symbols = items.map(({ name, kind, node, body }) => {
     const bodyStart = line(sf, body.getStart(sf));
@@ -105,8 +106,8 @@ function outline(text, minBodyLines) {
   return { skeleton, symbols, typescript: ts.version };
 }
 
-function hydrate(text, symbol) {
-  const sf = parse(text);
+function hydrate(text, symbol, tsx) {
+  const sf = parse(text, tsx);
   const items = collect(sf);
   const hits = items.filter((i) => i.name === symbol);
   if (hits.length !== 1) {
@@ -121,8 +122,8 @@ function hydrate(text, symbol) {
 try {
   const req = JSON.parse(await readStdin());
   let res;
-  if (req.mode === "outline") res = outline(req.text, req.minBodyLines);
-  else if (req.mode === "hydrate") res = hydrate(req.text, req.symbol);
+  if (req.mode === "outline") res = outline(req.text, req.minBodyLines, Boolean(req.tsx));
+  else if (req.mode === "hydrate") res = hydrate(req.text, req.symbol, Boolean(req.tsx));
   else throw new Error(`unknown mode ${req.mode}`);
   process.stdout.write(JSON.stringify({ ok: true, ...res }));
 } catch (err) {

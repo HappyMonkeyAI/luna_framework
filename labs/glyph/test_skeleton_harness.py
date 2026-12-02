@@ -123,6 +123,19 @@ class OutlineTests(unittest.TestCase):
         text = sh.outline_text(source, min_body_lines=4).skeleton
         self.assertIn("export function normalizeEmail(value: string): string { /* L10-14 */ }", text)
 
+    def test_tsx_parsed_as_jsx_when_requested(self) -> None:
+        src = (
+            "export function Card(props: { title: string }) {\n"
+            "    const t = props.title.trim();\n"
+            "    return <div className=\"card\">{t}</div>;\n"
+            "}\n"
+        )
+        with self.assertRaises(SkeletonError):
+            sh.outline_text(src, min_body_lines=4)
+        text = sh.outline_text(src, min_body_lines=4, tsx=True).skeleton
+        self.assertIn("export function Card(props: { title: string }) { /* L1-4 */ }", text)
+        self.assertIn("return <div", sh.hydrate_text(src, "Card", tsx=True))
+
     def test_syntax_error_fails_closed(self) -> None:
         with self.assertRaises(SkeletonError):
             sh.outline_text("export function broken( {\n", min_body_lines=4)
@@ -233,6 +246,15 @@ class CliTests(unittest.TestCase):
                 code, _, err = _cli("skeleton", "--root", str(self.root), "--path", bad)
                 self.assertEqual(code, 2, bad)
                 self.assertFalse((self.root / "SKELETON.md").exists())
+
+    def test_cli_handles_tsx_files(self) -> None:
+        view = self.root / "src" / "Card.tsx"
+        view.write_text("export function Card() {\n    const a = 1;\n    return <b>{a}</b>;\n}\n", encoding="utf-8")
+        code, _, err = _cli("skeleton", "--root", str(self.root), "--path", "src/Card.tsx")
+        self.assertEqual(code, 0, err)
+        code, out, err = _cli("hydrate", "--root", str(self.root), "--path", "src/Card.tsx", "--symbol", "Card")
+        self.assertEqual(code, 0, err)
+        self.assertIn("<b>{a}</b>", out)
 
     def test_rejects_non_typescript_path(self) -> None:
         (self.root / "notes.md").write_text("# hi", encoding="utf-8")
