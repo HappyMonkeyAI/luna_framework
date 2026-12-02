@@ -115,6 +115,34 @@ This table is scoped to the committed `b6b578c` baseline, including the W1 count
 
 This is tooling-readiness evidence, not a model comparison. G-A0 remains exploratory; n>1 must satisfy the pre-registered, randomized, normalized-capture gate in `EVALUATION-PROTOCOL.md`. Before dispatch, record the commit containing this table plus the verified `codec.py` SHA-256 as the new frozen codec identity.
 
+## Track A token audit (2026-12-02)
+
+Question: does the naming codec reduce tokens? Harness-side and run-log evidence say **no**. A0's token falsifier ("token savings that vanish once the legend is counted") is met. The savings are negative even before the legend is counted.
+
+### Harness-side measurement (not a model run)
+
+| Item | Value |
+|---|---|
+| Script | `labs/glyph/runs/token_share.py` (read-only; renames user bindings to `g9…`, builds a minimal legend and a body-stripped skeleton) |
+| Tokenizer | tiktoken 0.14.0 `o200k_base`; this is a proxy, not the Qwen tokenizer. Qwen also splits digits singly, so `g<digit><serial>` is likely similar |
+| Corpus | The 8 tracked `*.py` files at `b52d268` |
+| Source | 24,003 tokens |
+| Glyph-renamed | 28,468 (**+18.6%**) |
+| Glyph + legend | 32,152 (**+33.9%**) |
+| Skeleton (signatures + docstrings) | 5,211 (**−78.3%**) |
+
+Per identifier: ` path`, ` source` = 1 token; ` normalizeEmail`, ` rawInput` = 2; ` g7a`, ` g2b`, ` g9ab` = **3**. English names are already compressed by tokenizers trained on code. The `g` + digit + serial shape costs more than the name it replaces.
+
+### G-A0 run logs (re-read; still exploratory, n=1)
+
+- The first-turn input was about 15.4k tokens on both arms. That is the fixed preamble: system prompt, tool definitions and packet. All required files together were about 6 KB of text, so identifier spelling was a negligible share.
+- Run cost is driven by **turns × context**. The Glyph arm made 8 tool-call turns vs 6 for Raw, used 2× the output tokens (10,115 vs 5,212), and its final result was 254,611 vs 188,177 tokens (+35%). The extra turns went on verification workarounds: tests cannot run on Glyph form, so the worker simulated W1 decode in `%TEMP%`. Single pair, single order, so this is not a ranking.
+
+### Disposition
+
+- Track A is **closed as a token-reduction route**. It may continue only under a separate, non-token hypothesis, such as whether typed names change reasoning quality. Any rerun should give the worker a harness `test` command (decode → test → re-encode), so the arm isn't penalised for friction.
+- Token reduction moves to **Track C** (skeleton + lazy hydrate): see `TRACK-C-PROTOCOL.md` (draft, not registered). The −78% above is a harness-side upper bound on read savings, not a run-level result.
+
 ## Next
 
-Optional: n>1 with randomized order; frequency-gated rename; or retry intended Luna-class Codex route when quota allows. Track B/C still deferred.
+Track C: build and freeze `skeleton_harness.py`, pick a read-heavy B4-class fixture task, and pre-register per `TRACK-C-PROTOCOL.md`. Track A n>1 only if a non-token hypothesis is registered. Track B remains deferred.
