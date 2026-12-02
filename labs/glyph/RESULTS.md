@@ -157,9 +157,9 @@ Per identifier: ` path`, ` source` = 1 token; ` normalizeEmail`, ` rawInput` = 2
 
 Desk research on other levers is in `TOKEN-LEVERS.md` (not lab evidence).
 
-## C0 pre-registration (2026-12-02): **DRAFT, route pending**
+## C0 pre-registration (2026-12-02): **FROZEN** at the commit containing this line
 
-Do not dispatch until the route row is filled and committed. Every other row is frozen as of commit `9266f12`.
+The route was chosen by the owner: Claude Code, subscription login only, never pay-as-you-go API.
 
 | Item | Value |
 |---|---|
@@ -169,18 +169,22 @@ Do not dispatch until the route row is filled and committed. Every other row is 
 | Dependencies | Junctioned from the owner's EchoesOfAion checkout. `pnpm-lock.yaml` blob id checked equal to the baseline on every `prepare` |
 | Baseline behaviour | Full server suite: 1 failed / 768 passed / 22 skipped. The only failure is the target test. Typecheck passes |
 | Reference-fix behaviour | 769 passed / 0 failed. Typecheck passes. The hidden root-cause test (`a2e99bd`'s `supply-resolver.test.ts`) passes; it fails at baseline |
-| Read set | 15 files: `turn-resolution/*.ts` (14) + `services/economy.service.ts`. Raw arm **43,129** tokens in full; Skeleton arm `SKELETON.md` **8,686** tokens (−79.9%, `o200k_base` proxy) |
+| Read set | 15 files: `turn-resolution/*.ts` (14) + `services/economy.service.ts`. Raw arm **43,129** tokens in full; Skeleton arm `SKELETON.md` **8,672** tokens (−79.9%, `o200k_base` proxy; the `hydrate` path is printed relative) |
 | Packets | `packets/C0-raw-echoes.md`, `packets/C0-skeleton-echoes.md`. They differ only in the arm label, required reading and one skeleton handoff line, as the template allows |
-| Tool blob ids (`git rev-parse 9266f12:labs/glyph/<path>`) | `skeleton_harness.py` `5780094`, `skeleton_ts.mjs` `63bbffe`, `c0_cell.py` `548f2fa`, `runs/turn_metrics.py` `4b89364`, `packets/C0-echoes.json` `fbc77de`, raw packet `741f988`, skeleton packet `72456cd` |
+| Tool blob ids (`git rev-parse 9c78b62:labs/glyph/<path>`) | `skeleton_harness.py` `155689f`, `skeleton_ts.mjs` `63bbffe`, `c0_cell.py` `548f2fa`, `c0_dispatch.py` `95b5604`, `runs/turn_metrics.py` `85de9cb`, `packets/C0-echoes.json` `fbc77de`, raw packet `741f988`, skeleton packet `72456cd` |
 | Design | n = **3 pairs**, one fresh worktree per cell from the tag, removed after verify |
 | Order | Seed `20261202`: `random.Random(20261202).choice(['raw-first','skeleton-first'])` drawn 3 times gives **raw-first, skeleton-first, raw-first** |
-| Route | **PENDING (owner decision)**: provider, model, CLI version and approval mode, the same for all 6 cells |
-| Cache-read ratio *r* | Set with the route, from that provider's published price ratio. Raw totals and uncached input are reported as well |
+| Route | Claude Code `2.1.334`, `claude -p`, model `claude-sonnet-5-5`, `--effort high`, `--max-turns 80`, 45 min per cell, run by `c0_dispatch.py`. **Subscription login only**: never `--bare` (it forces API-key auth), API-key and provider variables stripped, and the batch stops if `apiKeySource` ≠ `none`. Tools `Read,Edit,Write,Grep,Glob,Bash`; no MCP (`--strict-mcp-config`), no subagents, no web. `--permission-mode dontAsk` with allow-rules: `Read`, `Grep`, `Glob`, `Edit(./**)`, `Write(./**)`, `npx vitest run`, `npx tsc`, `git diff`, `git status`, `cd`, `echo`, `ls`, `pwd`, and the relative `hydrate` command. Anything else is denied and recorded as `permission_denials`. The same flags apply to both arms. The CLI's own built-in safe read-only commands (for example `head`) also run |
+| Cache weights | Sonnet 5.5 list prices: cache read *r* = 0.05 ($0.10 vs $2.00 per MTok); cache write 1.25× (5-minute) or 2× (1-hour; Claude Code writes 1-hour). Cache-weighted input = uncached + 1.25·w5m + 2·w1h + 0.05·read. Also reported: the CLI's `total_cost_usd`, an estimate at list prices; it is not billed on a subscription |
 | Primary metrics | Final-result `total_tokens`, plus cache-weighted input (`runs/turn_metrics.py`, run with `--skeletonised` for all 15 read-set paths on **both** arms) |
 | Gate | `c0_cell.py verify` outcome `passed`: acceptance, full suite, typecheck and `git diff --check` all exit 0, ≥1 owned change, no drift |
 | Secondary | Hidden root-cause test pass (fixed the real cause vs patched around it); tool turns; hydrate calls; bypass reads |
 | Aggregation | Report all 3 pairs. Median per arm over **passing** cells only. Paired pass/fail counts. No averaging across failed cells |
 | Claim boundary | Exploratory, n=3, one task, one route. Direction only; no general cost claim |
+
+### Worker smoke test (not a cell; throwaway worktree, no edits)
+
+The first smoke test was **denied** compound commands (`cd packages/server && npx vitest …; echo …`) and `hydrate`: allow-rules can't match an absolute `C:/` path, because `:` is the rule's prefix separator. Two fixes followed: `cd`, `echo`, `ls` and `pwd` were allowed, and `SKELETON.md` now prints a relative `hydrate` path. The second smoke test showed `apiKeySource: none`, **0 denials**, and the test command, `git diff --check` and `hydrate` all ran. The skeleton-arm fixed preamble (system prompt and tools) was about 37.5k tokens in an earlier probe.
 
 ### Dry run (tooling evidence, no worker)
 
@@ -191,4 +195,4 @@ Do not dispatch until the route row is filled and committed. Every other row is 
 
 ## Next
 
-Fill the C0 route row, commit, then dispatch per the seeded order. Track A n>1 only if a non-token hypothesis is registered. Track B remains deferred. Track D (observation masking) waits for C0.
+Dispatch C0 per the seeded order (`python labs/glyph/c0_dispatch.py --source <EchoesOfAion>`), then record the outcomes here. Track A n>1 only if a non-token hypothesis is registered. Track B remains deferred. Track D (observation masking) waits for C0.
