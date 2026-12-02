@@ -181,6 +181,26 @@ def _lang(rel_posix: str) -> str:
     raise SkeletonError(f"only TypeScript ({', '.join(TS_SUFFIXES)}) and C# (.cs) sources are supported: {rel_posix!r}")
 
 
+SKIP_DIRS = {"bin", "obj", "node_modules", ".git", ".skeleton"}
+
+
+def expand_dir(root: Path, rel_dir: str) -> list[str]:
+    """Supported source files under rel_dir (sorted, posix), skipping build output and dependencies."""
+    root = root.resolve()
+    base = (root / rel_dir).resolve()
+    if base != root and not base.is_relative_to(root):
+        raise SkeletonError(f"--dir escapes root: {rel_dir!r}")
+    if not base.is_dir():
+        raise SkeletonError(f"--dir is not a directory: {rel_dir!r}")
+    out = []
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not _is_reparse_point(Path(dirpath) / d)]
+        for name in filenames:
+            if name.casefold().endswith(TS_SUFFIXES + CS_SUFFIXES):
+                out.append((Path(dirpath) / name).relative_to(root).as_posix())
+    return sorted(out)
+
+
 def _artifact_paths(root: Path) -> tuple[Path, Path]:
     return root / SKELETON_NAME, root / STATE_DIR
 
@@ -326,9 +346,10 @@ def cmd_reset(root: Path) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Glyph Track C skeleton harness")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("skeleton", help="Write SKELETON.md + manifest for TypeScript paths")
+    p = sub.add_parser("skeleton", help="Write SKELETON.md + manifest for TypeScript/C# paths")
     p.add_argument("--root", type=Path, required=True)
-    p.add_argument("--path", action="append", dest="paths", required=True)
+    p.add_argument("--path", action="append", dest="paths", default=[])
+    p.add_argument("--dir", action="append", dest="dirs", default=[], help="add every .ts/.tsx/.cs file under this folder")
     p.add_argument("--min-body-lines", type=int, default=DEFAULT_MIN_BODY_LINES)
     p = sub.add_parser("hydrate", help="Print one symbol's current source")
     p.add_argument("--root", type=Path, required=True)
@@ -341,7 +362,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         root = _root(args.root)
         if args.cmd == "skeleton":
-            print(cmd_skeleton(root, args.paths, args.min_body_lines))
+            paths = list(args.paths) + [p for d in args.dirs for p in expand_dir(root, d)]
+            if not paths:
+                raise SkeletonError("give --path or --dir")
+            print(cmd_skeleton(root, paths, args.min_body_lines))
         elif args.cmd == "hydrate":
             sys.stdout.write(cmd_hydrate(root, args.path, args.symbol))
         elif args.cmd == "status":

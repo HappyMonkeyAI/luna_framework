@@ -94,6 +94,16 @@ class StudyTests(unittest.TestCase):
         self.assertIn("Bash(dotnet build:*)", s.bash_rules)
         self.assertFalse(any("npx" in r for r in s.bash_rules))
 
+    def test_c2_study_both_arms_plain_worktrees_with_skeleton_generation_allowed(self) -> None:
+        s = cd.STUDIES["c2"]
+        self.assertEqual((s.prefix, s.arms), ("c2", ("list", "list-fallback")))
+        self.assertEqual({cd.prepare_arm(a) for a in s.arms}, {"raw"})
+        self.assertNotIn(s.seed, {cd.STUDIES[k].seed for k in ("c0", "c0b", "c1")})
+        for p in (s.config, s.runs, *s.packets.values()):
+            self.assertTrue(p.is_relative_to(cd.REPO / "fixtures"))
+        self.assertIn("Bash(dotnet test:*)", s.bash_rules)
+        self.assertIn("Bash(python ../../../labs/glyph/skeleton_harness.py skeleton:*)", s.bash_rules)
+
     def test_worker_argv_uses_given_bash_rules(self) -> None:
         argv = cd.worker_argv("claude", model="m", effort="high", bash_rules=cd.STUDIES["c1"].bash_rules)
         allowed = argv[argv.index("--allowedTools") + 1].split(",")

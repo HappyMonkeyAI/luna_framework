@@ -64,7 +64,9 @@ class Study:
 
 
 _P = HERE / "packets"
-_C1 = REPO / "fixtures" / "c1-private"  # gitignored: C1 derives from a work repo; only numbers go public
+_C1 = REPO / "fixtures" / "c1-private"
+_C2 = REPO / "fixtures" / "c2-private"
+SKELETON_GEN_RULE = "Bash(python ../../../labs/glyph/skeleton_harness.py skeleton:*)"  # gitignored: C1 derives from a work repo; only numbers go public
 STUDIES = {
     # C0: frozen pre-registration (RESULTS.md); seed and order must not change.
     "c0": Study("c0", 20261202, ("raw", "skeleton"),
@@ -78,6 +80,11 @@ STUDIES = {
     "c1": Study("c1", 20261204, ("raw-list", "skeleton"),
                 {"raw-list": _C1 / "C1-raw-list-bus.md", "skeleton": _C1 / "C1-skeleton-bus.md"},
                 _C1 / "C1-bus.json", REPO / "fixtures" / "c1-bus", _C1 / "runs", DOTNET_RULES),
+    # C2: grep-resistant injected fault; both arms get a plain list, List+fallback adds the
+    # "if two searches miss, build the map" rule. Both arms may run the generator (same allow-list).
+    "c2": Study("c2", 20261205, ("list", "list-fallback"),
+                {"list": _C2 / "C2-list-bus.md", "list-fallback": _C2 / "C2-list-fallback-bus.md"},
+                _C2 / "C2-bus.json", REPO / "fixtures" / "c2-bus", _C2 / "runs", DOTNET_RULES + (SKELETON_GEN_RULE,)),
 }
 
 

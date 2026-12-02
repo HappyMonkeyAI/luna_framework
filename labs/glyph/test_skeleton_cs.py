@@ -148,6 +148,28 @@ class CsCliTests(unittest.TestCase):
         self.assertIn("var before = _value;", out)
 
 
+class DirExpansionTests(unittest.TestCase):
+    def test_dir_lists_supported_sources_sorted_and_skips_build_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in ("src/B/Two.cs", "src/A/One.cs", "src/A/obj/Gen.cs", "src/A/bin/X.cs",
+                        "src/web/node_modules/m.ts", "src/web/app.ts", "src/readme.md"):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text("x", encoding="utf-8")
+            self.assertEqual(sh.expand_dir(root, "src"), ["src/A/One.cs", "src/B/Two.cs", "src/web/app.ts"])
+
+    def test_dir_must_stay_inside_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SkeletonError):
+                sh.expand_dir(Path(tmp), "..")
+
+    def test_cli_requires_path_or_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            code, _, err = _cli("skeleton", "--root", tmp)
+            self.assertEqual(code, 2)
+            self.assertIn("--path or --dir", err)
+
+
 class CsPathTests(unittest.TestCase):
     def test_cs_suffix_accepted_by_language_detection(self) -> None:
         self.assertEqual(sh._lang("src/A.cs"), "csharp")
