@@ -26,3 +26,8 @@ ARTICLE.md
 /*-audit-*.log
 /*-audit-*.txt
 /*-diff.json
+
+# Glyph lab tooling deps (Track C skeleton parser)
+labs/glyph/node_modules/
+labs/glyph/skeleton_cs/bin/
+labs/glyph/skeleton_cs/obj/

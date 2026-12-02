@@ -1,0 +1,67 @@
+{
+  "api_key_source": "none",
+  "artifact": {
+    "bytes": 600508,
+    "name": "c0-p3-raw.jsonl",
+    "sha256": "73c4c0599069e47d419e7babba1a947c2b0ee53af593d22296272e8838432632"
+  },
+  "bypass_reads": {
+    "packages/server/src/services/economy.service.ts": 1,
+    "packages/server/src/turn-resolution/coalition-resolver.ts": 1,
+    "packages/server/src/turn-resolution/combat-resolver.ts": 1,
+    "packages/server/src/turn-resolution/contact-resolver.ts": 1,
+    "packages/server/src/turn-resolution/diplomacy-resolver.ts": 1,
+    "packages/server/src/turn-resolution/fleet-command-resolver.ts": 1,
+    "packages/server/src/turn-resolution/fleet-standing-orders.ts": 1,
+    "packages/server/src/turn-resolution/growth-resolver.ts": 1,
+    "packages/server/src/turn-resolution/order-validator.ts": 1,
+    "packages/server/src/turn-resolution/supply-resolver.ts": 1,
+    "packages/server/src/turn-resolution/turn-pipeline.ts": 1,
+    "packages/server/src/turn-resolution/war-resolver.ts": 1
+  },
+  "bypass_shell_mentions": {},
+  "cache_read_ratio": 0.05,
+  "cache_weighted_input": 262322.2,
+  "cache_write_ratios": {
+    "1h": 2.0,
+    "5m": 1.25
+  },
+  "final_result_usage": {
+    "cache_creation_input_tokens": 102333,
+    "cache_read_input_tokens": 1152525,
+    "input_tokens": 1254888,
+    "output_tokens": 12062,
+    "total_tokens": 1266950
+  },
+  "hydrate_calls": 0,
+  "model": "claude-sonnet-5-5",
+  "num_turns_reported": 34,
+  "reported_cost_usd": 0.6452644999999999,
+  "schema": "glyph-turn-metrics-v1",
+  "skeletonised": [
+    "packages/server/src/turn-resolution/coalition-resolver.ts",
+    "packages/server/src/turn-resolution/combat-resolver.ts",
+    "packages/server/src/turn-resolution/contact-resolver.ts",
+    "packages/server/src/turn-resolution/diplomacy-resolver.ts",
+    "packages/server/src/turn-resolution/fleet-command-resolver.ts",
+    "packages/server/src/turn-resolution/fleet-formation-resolver.ts",
+    "packages/server/src/turn-resolution/fleet-standing-orders.ts",
+    "packages/server/src/turn-resolution/growth-resolver.ts",
+    "packages/server/src/turn-resolution/movement-resolver.ts",
+    "packages/server/src/turn-resolution/order-validator.ts",
+    "packages/server/src/turn-resolution/supply-resolver.ts",
+    "packages/server/src/turn-resolution/troop-cargo.service.ts",
+    "packages/server/src/turn-resolution/turn-pipeline.ts",
+    "packages/server/src/turn-resolution/war-resolver.ts",
+    "packages/server/src/services/economy.service.ts"
+  ],
+  "tool_calls": {
+    "Bash": 6,
+    "Edit": 1,
+    "Grep": 8,
+    "Read": 18
+  },
+  "tool_turns": 14,
+  "uncached_input": 102363,
+  "usage_schema": "anthropic"
+}

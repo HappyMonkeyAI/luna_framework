@@ -29,9 +29,9 @@ Glyph reuses Luna’s evidence culture (`EVALUATION-PROTOCOL.md` controls: commo
 
 | Track | Question | Status |
 |---|---|---|
-| **A — Naming codec** | Does typed short-ID rename + legend help a small model on a Luna-style packet? | First protocol — see `EVALUATION-PROTOCOL.md` |
+| **A — Naming codec** | Does typed short-ID rename + legend help a small model on a Luna-style packet? | G-A0 exploratory pair done. **Closed as a token route** (2026-12-02 audit: Glyph IDs cost more tokens than English names). See `RESULTS.md` |
 | **B — Structural fold** | Does extracting repeated AST / control-flow patterns into one referenced form help? | Deferred until A has n≥1 matched evidence |
-| **C — Lazy hydrate** | Does signature-skeleton + on-demand body fetch beat full-file dumps? | Deferred; overlaps existing condensers — only run if A/B leave a gap |
+| **C — Lazy hydrate** | Does signature-skeleton + on-demand body fetch beat full-file dumps? | **Next for token reduction.** Draft protocol: `TRACK-C-PROTOCOL.md` |
 
 ## Claim boundaries
 
@@ -67,11 +67,15 @@ A win for Track A is **not** maximum character compression. It is:
 - `labs/glyph/EVALUATION-PROTOCOL.md` — Track A matched protocol
 - `labs/glyph/GLOSSARY.md` — codec vocabulary and type-key sketch
 - `labs/glyph/LINKS.md` — discovery landscape (steal / avoid / cite)
+- `labs/glyph/TRACK-C-PROTOCOL.md` — Track C draft protocol (skeleton + lazy hydrate)
+- `labs/glyph/runs/token_share.py` — harness-side token measurement (rename vs skeleton)
+- `labs/glyph/skeleton_harness.py` + `skeleton_ts.mjs` — Track C skeleton/hydrate harness (`npm install` in `labs/glyph` first)
+- `labs/glyph/TOKEN-LEVERS.md` — desk research: ranked token-reduction levers and lab candidates
 - Parent: Luna `BRIEF.md`, `EVALUATION-PROTOCOL.md`, `RESULTS.md` for shared discipline
 
 ## Next decision
 
-G-A0 exploratory pair complete (`qwen-code:qwen3.8-max`, Raw→Glyph): both passed independent verify; Glyph W1 decode preserved the fix. See `RESULTS.md`. **Next (optional):** n>1 / randomized order, or Codex Luna-class retry when quota allows.
+G-A0 exploratory pair complete (`qwen-code:qwen3.8-max`, Raw→Glyph): both passed independent verify, and Glyph W1 decode preserved the fix. The 2026-12-02 token audit (`RESULTS.md`) closes Track A as a token-reduction route. **Next:** build and pre-register Track C per `TRACK-C-PROTOCOL.md`.
 
 ### Harness quickref
 

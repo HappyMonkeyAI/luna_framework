@@ -1,0 +1,9 @@
+{
+  "name": "glyph-lab-tools",
+  "private": true,
+  "description": "Pinned TypeScript compiler API for skeleton_harness (Track C). Parsing only; never compiles fixture code.",
+  "type": "module",
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

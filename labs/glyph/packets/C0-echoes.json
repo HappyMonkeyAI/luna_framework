@@ -1,0 +1,33 @@
+{
+  "task": "C0-echoes-a2e99bd",
+  "source_repo_name": "EchoesOfAion",
+  "baseline_commit": "cdf5eff053b999d2e9c2aac20b64503b23672f98",
+  "fix_commit": "a2e99bda6cddb84c8e796a3f6f1ff73748b473f2",
+  "baseline_tag": "c0-echoes-baseline",
+  "lockfile": "pnpm-lock.yaml",
+  "node_modules_dirs": ["node_modules", "packages/server/node_modules"],
+  "package_dir": "packages/server",
+  "read_set": [
+    "packages/server/src/turn-resolution/coalition-resolver.ts",
+    "packages/server/src/turn-resolution/combat-resolver.ts",
+    "packages/server/src/turn-resolution/contact-resolver.ts",
+    "packages/server/src/turn-resolution/diplomacy-resolver.ts",
+    "packages/server/src/turn-resolution/fleet-command-resolver.ts",
+    "packages/server/src/turn-resolution/fleet-formation-resolver.ts",
+    "packages/server/src/turn-resolution/fleet-standing-orders.ts",
+    "packages/server/src/turn-resolution/growth-resolver.ts",
+    "packages/server/src/turn-resolution/movement-resolver.ts",
+    "packages/server/src/turn-resolution/order-validator.ts",
+    "packages/server/src/turn-resolution/supply-resolver.ts",
+    "packages/server/src/turn-resolution/troop-cargo.service.ts",
+    "packages/server/src/turn-resolution/turn-pipeline.ts",
+    "packages/server/src/turn-resolution/war-resolver.ts",
+    "packages/server/src/services/economy.service.ts"
+  ],
+  "acceptance": ["npx", "vitest", "run", "tests/turn-resolution/turn-pipeline.test.ts"],
+  "suite": ["npx", "vitest", "run"],
+  "typecheck": ["npx", "tsc", "--noEmit", "-p", "tsconfig.json"],
+  "owned_prefix": "packages/server/src/",
+  "hidden_test": "packages/server/tests/turn-resolution/supply-resolver.test.ts",
+  "harness_artifacts": ["SKELETON.md", ".skeleton/"]
+}
