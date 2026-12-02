@@ -1,0 +1,58 @@
+{
+  "api_key_source": "none",
+  "artifact": {
+    "bytes": 171028,
+    "name": "c0-p1-skeleton.jsonl",
+    "sha256": "c46c730d2653813bdc4d1ec55e1c154d93622dbd2cf510f323322a68fe89bd12"
+  },
+  "bypass_reads": {
+    "packages/server/src/services/economy.service.ts": 1,
+    "packages/server/src/turn-resolution/supply-resolver.ts": 1,
+    "packages/server/src/turn-resolution/turn-pipeline.ts": 1
+  },
+  "bypass_shell_mentions": {},
+  "cache_read_ratio": 0.05,
+  "cache_weighted_input": 61692.1,
+  "cache_write_ratios": {
+    "1h": 2.0,
+    "5m": 1.25
+  },
+  "final_result_usage": {
+    "cache_creation_input_tokens": 25777,
+    "cache_read_input_tokens": 202402,
+    "input_tokens": 228197,
+    "output_tokens": 4189,
+    "total_tokens": 232386
+  },
+  "hydrate_calls": 0,
+  "model": "claude-sonnet-5-5",
+  "num_turns_reported": 18,
+  "reported_cost_usd": 0.16527419999999998,
+  "schema": "glyph-turn-metrics-v1",
+  "skeletonised": [
+    "packages/server/src/turn-resolution/coalition-resolver.ts",
+    "packages/server/src/turn-resolution/combat-resolver.ts",
+    "packages/server/src/turn-resolution/contact-resolver.ts",
+    "packages/server/src/turn-resolution/diplomacy-resolver.ts",
+    "packages/server/src/turn-resolution/fleet-command-resolver.ts",
+    "packages/server/src/turn-resolution/fleet-formation-resolver.ts",
+    "packages/server/src/turn-resolution/fleet-standing-orders.ts",
+    "packages/server/src/turn-resolution/growth-resolver.ts",
+    "packages/server/src/turn-resolution/movement-resolver.ts",
+    "packages/server/src/turn-resolution/order-validator.ts",
+    "packages/server/src/turn-resolution/supply-resolver.ts",
+    "packages/server/src/turn-resolution/troop-cargo.service.ts",
+    "packages/server/src/turn-resolution/turn-pipeline.ts",
+    "packages/server/src/turn-resolution/war-resolver.ts",
+    "packages/server/src/services/economy.service.ts"
+  ],
+  "tool_calls": {
+    "Bash": 6,
+    "Edit": 1,
+    "Grep": 5,
+    "Read": 5
+  },
+  "tool_turns": 8,
+  "uncached_input": 25795,
+  "usage_schema": "anthropic"
+}

@@ -193,6 +193,50 @@ The first smoke test was **denied** compound commands (`cd packages/server && np
 - `git archive` on a Windows checkout produced CRLF bytes. The build now forces `core.autocrlf=false` and asserts tree equality.
 - The lockfile guard compared a CRLF working file with an LF blob. It now compares blob ids.
 
+## C0 results (2026-12-02): **Exploratory, n=3 pairs, all 6 cells passed**
+
+Route as pre-registered. Every cell reported `apiKeySource: none` (subscription login). Order as seeded: p1 raw→skeleton, p2 skeleton→raw, p3 raw→skeleton.
+
+| Pair | Arm | Verify | Hidden root-cause test | Final `total_tokens` | Cache-weighted input | CLI `total_cost_usd` (list-price estimate, not billed) | Output tokens | Tool turns / `num_turns` | Hydrate calls | Full reads of read-set files | Denials |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Raw | passed | pass | 467,341 | 182,301.0 | 0.413 | 4,846 | 6 / 17 | 0 | 8 | 3 |
+| 1 | Skeleton | passed | pass | 232,386 | 61,692.1 | 0.165 | 4,189 | 8 / 18 | **0** | 3 | 5 |
+| 2 | Raw | passed | pass | 256,542 | 84,905.4 | 0.207 | 3,727 | 6 / 14 | 0 | 4 | 4 |
+| 2 | Skeleton | passed | pass | 230,846 | 50,521.1 | 0.131 | 2,950 | 9 / 12 | **0** | 0 | 1 |
+| 3 | Raw | passed | pass | 1,266,950 | 262,322.2 | 0.645 | 12,062 | 14 / 34 | 0 | 12 | 5 |
+| 3 | Skeleton | passed | pass | 266,416 | 76,269.2 | 0.192 | 3,918 | 10 / 16 | **0** | 3 | 2 |
+
+Paired change, Skeleton vs Raw: total tokens −50.3%, −10.0%, −79.0%; cache-weighted input −66.2%, −40.5%, −70.9%. Skeleton was cheaper in **3/3 pairs** on both primary metrics.
+
+Pre-registered aggregation (median over passing cells; all 6 passed):
+
+| Metric | Raw median | Skeleton median | Change |
+|---|---|---|---|
+| Final `total_tokens` | 467,341 | 232,386 | −50.3% |
+| Cache-weighted input | 182,301.0 | 61,692.1 | −66.2% |
+| CLI cost estimate (USD, not billed) | 0.413 | 0.165 | −60.0% |
+
+All six workers made the same root-cause fix: a 3-line change in `supply-resolver.ts` that keeps a legacy state without an economy unchanged. It is equivalent to the reference fix `a2e99bd`, and its hidden regression test passed. No scope drift.
+
+### What actually happened (read before quoting the numbers)
+
+- **The lazy-hydrate path was never used** (0 calls in all three skeleton cells). Skeleton workers used `SKELETON.md` as a **map**: `head` and `grep` on it, then targeted `grep`/`sed -n` on real files, or full `Read`s of 0–3 read-set files. The measured saving therefore comes from *skeleton-as-index plus targeted reads*. It does not show that on-demand body fetching works.
+- **Raw workers also did not read all 15 required files.** They read 4–12 in full, and p3 also read 8 files outside the read set. The Raw cost is driven by breadth of exploration; p3 Raw is the outlier, at 1.27M tokens over 34 turns. The skeleton appears to cut that breadth.
+- **Tool turns were not lower on the Skeleton arm** (median 9 vs 6). The saving is per-turn context size (smaller tool results, less cache write), not fewer turns.
+- **Denials:** 20 in total (Raw 12, Skeleton 8). Nearly all were the worker's *own* final verification commands written with `${PIPESTATUS[0]}`, `$(…)` or `> /tmp/…`, which the allow-rules don't cover. Some workers retried simpler forms. Two skeleton cells (p1, p2) never ran the full suite themselves. Independent verification is unaffected, but denied retries add turns to both arms.
+- The `bypass_shell_mentions` metric **undercounts**: workers that `cd` first use relative paths (`turn-resolution/supply-resolver.ts`) that don't match the full read-set path.
+
+### Claim boundary
+
+Exploratory: n=3 pairs, one task, one route (Claude Code 2.1.334, Sonnet 5.5, effort high). Allowed claim: *on this task and route, a skeleton map of the read set kept verified success at 3/3 and lowered run tokens in every pair (median −50% total, −66% cache-weighted input).* It is **not** evidence for lazy hydration, for other tasks or models, or for a general cost saving. The Raw packet's "read every file in full" instruction is part of the treatment contrast.
+
+### Artifacts
+
+`labs/glyph/runs/c0-p{1,2,3}-{raw,skeleton}{.jsonl,.err,.meta.json,-verify.json,-metrics.json}`. The JSONL files are the raw stream-json logs and are never rewritten. Metrics come from `runs/turn_metrics.py` with r=0.05 and cache-write weights 1.25 (5-minute) / 2.0 (1-hour).
+
 ## Next
 
-Dispatch C0 per the seeded order (`python labs/glyph/c0_dispatch.py --source <EchoesOfAion>`), then record the outcomes here. Track A n>1 only if a non-token hypothesis is registered. Track B remains deferred. Track D (observation masking) waits for C0.
+1. **C1 (hydrate as the mechanism):** to test lazy hydration itself, make `hydrate` the natural path. Options: put the `hydrate` usage line at the top of the packet, show a hydrate example, or drop the "you may still open files directly" line. Pre-register it as a separate protocol; do not edit C0.
+2. **C0b (instruction-matched control):** a Raw arm *without* "read every file in full" (same wording as Skeleton minus `SKELETON.md`). This separates the effect of the map from the effect of the reading instruction.
+3. Widen the allow-rules to cover the verification idioms workers actually use (`${PIPESTATUS}`, `/tmp` redirects), or tell workers the exact command form, so denials stop adding turns.
+4. A second task (Inkstead `c94b96e`) before any generalisation. Track A n>1 only under a non-token hypothesis. Track D (observation masking) remains a candidate.
